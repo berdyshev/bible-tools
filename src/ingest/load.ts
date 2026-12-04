@@ -7,6 +7,8 @@ import { parseTahotLine, type TahotWord } from './tahot.ts';
 import { parseTbeshLine } from './tbesh.ts';
 import { cleanVerse, nativeRange, type ModuleRules } from './theword.ts';
 import { parseTipnr } from './tipnr.ts';
+import { parseBdbEntry, parseBdbMapping } from './bdb.ts';
+import { parseStrongsHebrew } from './strongs-hebrew.ts';
 
 export type LoadInput = {
   /** Hebrew Old Testament word lines (TAHOT). */
@@ -20,6 +22,12 @@ export type LoadInput = {
   readonly hebrewMorphology?: Iterable<string>;
   /** Greek morphology code lines (TEGMC). */
   readonly greekMorphology?: Iterable<string>;
+  /** Strong's Hebrew dictionary, Open Scriptures `StrongHebrewG.xml`. */
+  readonly strongsHebrew?: string;
+  /** The `Entries/BDB*.html` files of BDB-Enhanced, one string per file. */
+  readonly bdbEntries?: Iterable<string>;
+  /** BDB-Enhanced `bdbToStrongsMapping.csv`. */
+  readonly bdbMapping?: string;
 };
 
 export type LoadReport = {
@@ -28,10 +36,14 @@ export type LoadReport = {
     readonly lexicon: number;
     readonly names: number;
     readonly morphology: number;
+    readonly strongsHebrew: number;
+    readonly bdb: number;
   };
   readonly issues: readonly ParseIssue[];
   /** Root Strong's numbers used in words that have no lexicon entry: not their own, not the base number's, no sense of the base. Sorted. */
   readonly unlistedStrongs: readonly string[];
+  /** Hebrew Strong's numbers (H0001-H8674) used in the words that no BDB article is mapped to. Sorted. */
+  readonly withoutBdb: readonly string[];
 };
 
 export const createSchema = (db: DatabaseSync): void => {
@@ -103,6 +115,33 @@ CREATE TABLE morphology (
 );
 
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+CREATE TABLE strongs_hebrew (
+  strong TEXT PRIMARY KEY,
+  lemma TEXT NOT NULL,
+  transliteration TEXT NOT NULL,
+  pronunciation TEXT NOT NULL,
+  morph TEXT NOT NULL,
+  derivation TEXT NOT NULL,
+  definition TEXT NOT NULL,
+  kjv_usage TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE bdb (
+  id TEXT PRIMARY KEY,
+  ord INTEGER NOT NULL,
+  language TEXT NOT NULL,
+  headword TEXT NOT NULL,
+  pos TEXT NOT NULL,
+  primary_gloss TEXT NOT NULL,
+  article TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE bdb_strong (
+  strong TEXT NOT NULL,
+  bdb_id TEXT NOT NULL,
+  PRIMARY KEY (strong, bdb_id)
+) WITHOUT ROWID;
 
 CREATE TABLE translation_verses (
   version TEXT NOT NULL,
@@ -337,6 +376,44 @@ export const load = (
     for (const [key, value] of Object.entries(meta)) insMeta.run(key, value);
   });
 
+  const strongsHebrew = inTransaction(db, () => {
+    const ins = db.prepare(
+      `INSERT INTO strongs_hebrew (strong, lemma, transliteration, pronunciation, morph, derivation, definition,
+         kjv_usage) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const entries = parseStrongsHebrew(input.strongsHebrew ?? '');
+    for (const e of entries) {
+      ins.run(
+        e.strong,
+        e.lemma,
+        e.transliteration,
+        e.pronunciation,
+        e.morph,
+        e.derivation,
+        e.definition,
+        e.kjvUsage,
+      );
+    }
+    return entries.length;
+  });
+
+  const bdb = inTransaction(db, () => {
+    const insEntry = db.prepare(
+      'INSERT INTO bdb (id, ord, language, headword, pos, primary_gloss, article) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    );
+    let count = 0;
+    for (const html of input.bdbEntries ?? []) {
+      const e = parseBdbEntry(html);
+      if (e === null) continue;
+      insEntry.run(e.id, Number(e.id.slice(3)), e.language, e.headword, e.pos, e.primary, e.article);
+      count++;
+    }
+    // The mapping lists some pairs twice; the primary key keeps one.
+    const insMap = db.prepare('INSERT OR IGNORE INTO bdb_strong (strong, bdb_id) VALUES (?, ?)');
+    for (const m of parseBdbMapping(input.bdbMapping ?? '')) insMap.run(m.strong, m.bdb);
+    return count;
+  });
+
   const unlistedStrongs = db
     .prepare(
       `SELECT DISTINCT strong FROM words
@@ -349,5 +426,20 @@ export const load = (
     .all()
     .map((row) => String(row['strong']));
 
-  return { counts: { words, lexicon, names, morphology }, issues, unlistedStrongs };
+  const withoutBdb = db
+    .prepare(
+      `SELECT DISTINCT strong_base FROM words
+       WHERE strong_base GLOB 'H[0-8][0-9][0-9][0-9]'
+         AND strong_base NOT IN (SELECT strong FROM bdb_strong)
+       ORDER BY strong_base`,
+    )
+    .all()
+    .map((row) => String(row['strong_base']));
+
+  return {
+    counts: { words, lexicon, names, morphology, strongsHebrew, bdb },
+    issues,
+    unlistedStrongs,
+    withoutBdb,
+  };
 };

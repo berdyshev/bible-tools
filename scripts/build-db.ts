@@ -2,9 +2,10 @@
 // listed in data/theword/MANIFEST.json into data/bible.sqlite.
 // Usage: node --disable-warning=ExperimentalWarning scripts/build-db.ts
 import { createHash } from 'node:crypto';
-import { readFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod/v4';
 import { refAt } from '../src/domain/kjv.ts';
 import { VERSIONS } from '../src/domain/versions.ts';
 import { createSchema, load, loadTranslation, type TranslationLine } from '../src/ingest/load.ts';
@@ -19,6 +20,18 @@ const SOURCES = readFileSync(`${DATA_DIR}SOURCES.md`, 'utf8');
 const sha = /commit `([0-9a-f]{40})`/.exec(SOURCES)?.[1];
 if (sha === undefined) throw new Error('data/SOURCES.md has no commit SHA; run pnpm data:fetch');
 
+const pinned = z.object({ repo: z.string(), commit: z.string().regex(/^[0-9a-f]{40}$/) });
+// Written by scripts/fetch-lexicons.ts.
+const LEXICONS = z
+  .object({ bdb: pinned, strongs: pinned })
+  .parse(JSON.parse(readFileSync(`${DATA_DIR}raw/lexicons.json`, 'utf8')));
+const BDB_DIR = `${DATA_DIR}raw/bdb/`;
+const bdbEntries = (): string[] =>
+  readdirSync(`${BDB_DIR}Entries`)
+    .filter((f) => f.endsWith('.html'))
+    .toSorted()
+    .map((f) => readFileSync(`${BDB_DIR}Entries/${f}`, 'utf8'));
+
 const TAHOT_FILES = ['TAHOT-Gen-Deu.txt', 'TAHOT-Jos-Est.txt', 'TAHOT-Job-Sng.txt', 'TAHOT-Isa-Mal.txt'];
 // Mat-Jhn before Act-Rev keeps canonical book order.
 const TAGNT_FILES = ['TAGNT-Mat-Jhn.txt', 'TAGNT-Act-Rev.txt'];
@@ -26,7 +39,7 @@ const TAGNT_FILES = ['TAGNT-Mat-Jhn.txt', 'TAGNT-Act-Rev.txt'];
 rmSync(DB_PATH, { force: true });
 const db = new DatabaseSync(DB_PATH);
 createSchema(db);
-const { counts, issues, unlistedStrongs } = load(
+const { counts, issues, unlistedStrongs, withoutBdb } = load(
   db,
   {
     tahot: TAHOT_FILES.flatMap(lines),
@@ -35,9 +48,14 @@ const { counts, issues, unlistedStrongs } = load(
     tipnr: lines('TIPNR.txt'),
     hebrewMorphology: lines('TEHMC.txt'),
     greekMorphology: lines('TEGMC.txt'),
+    strongsHebrew: readFileSync(`${DATA_DIR}raw/StrongHebrewG.xml`, 'utf8'),
+    bdbEntries: bdbEntries(),
+    bdbMapping: readFileSync(`${BDB_DIR}bdbToStrongsMapping.csv`, 'utf8'),
   },
   {
     stepbible_commit: sha,
+    bdb_commit: LEXICONS.bdb.commit,
+    strongs_commit: LEXICONS.strongs.commit,
     built_at: new Date().toISOString(),
     schema_note:
       'chapter/verse = English (NRSV); heb_chapter/heb_verse = Hebrew versification (equal to chapter/verse in the New Testament)',
@@ -82,5 +100,8 @@ console.log(
 );
 console.log(
   `strongs without a lexicon entry=${unlistedStrongs.length}${unlistedStrongs.length > 0 ? ` (${unlistedStrongs.slice(0, 10).join(', ')}${unlistedStrongs.length > 10 ? ', …' : ''})` : ''}`,
+);
+console.log(
+  `strongs_hebrew=${counts.strongsHebrew} bdb=${counts.bdb}; Hebrew numbers in the text without a BDB article=${withoutBdb.length}${withoutBdb.length > 0 ? ` (${withoutBdb.slice(0, 10).join(', ')}${withoutBdb.length > 10 ? ', …' : ''})` : ''}`,
 );
 for (const i of issues.slice(0, 10)) console.log(`  ${i.reason}: ${i.line.slice(0, 80)}`);

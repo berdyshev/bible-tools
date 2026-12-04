@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { VERSIONS } from '../../src/domain/versions.ts';
@@ -6,6 +6,7 @@ import { createSchema, load, loadTranslation, type TranslationLine } from '../..
 import { MODULE_RULES, VERSION_MODULE } from '../../src/ingest/theword.ts';
 
 const RAW = fileURLToPath(new URL('../fixtures/raw/', import.meta.url));
+const BDB = fileURLToPath(new URL('../fixtures/bdb/', import.meta.url));
 const THEWORD = fileURLToPath(new URL('../fixtures/theword/', import.meta.url));
 const lines = (name: string): string[] => readFileSync(`${RAW}${name}`, 'utf8').split('\n');
 
@@ -19,8 +20,18 @@ const translationLines = (version: string): TranslationLine[] =>
       return { book, chapter: Number(chapter), verse: Number(verse), line: rest.join('\t') };
     });
 
+/** The BDB-Enhanced excerpt: its entry files and its mapping. */
+export const bdbFixture = (): { entries: string[]; mapping: string } => ({
+  entries: readdirSync(`${BDB}Entries`)
+    .filter((f) => f.endsWith('.html'))
+    .toSorted()
+    .map((f) => readFileSync(`${BDB}Entries/${f}`, 'utf8')),
+  mapping: readFileSync(`${BDB}bdbToStrongsMapping.csv`, 'utf8'),
+});
+
 const populate = (db: DatabaseSync, extraTahot: readonly string[] = []): DatabaseSync => {
   createSchema(db);
+  const bdb = bdbFixture();
   const report = load(
     db,
     {
@@ -30,6 +41,9 @@ const populate = (db: DatabaseSync, extraTahot: readonly string[] = []): Databas
       tipnr: lines('TIPNR.txt'),
       hebrewMorphology: lines('TEHMC.txt'),
       greekMorphology: lines('TEGMC.txt'),
+      strongsHebrew: readFileSync(`${RAW}StrongHebrewG.xml`, 'utf8'),
+      bdbEntries: bdb.entries,
+      bdbMapping: bdb.mapping,
     },
     { stepbible_commit: 'fixture' },
   );

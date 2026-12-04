@@ -108,7 +108,14 @@ void test('createSchema creates the tables and the Strong index', () => {
 void test('load stores words, lexicon rows and names and reports counts', () => {
   const db = fresh();
   const report = run(db, [WAYEHI, CHILION], [MAIN, SENSE], TIPNR);
-  assert.deepEqual(report.counts, { words: 2, lexicon: 2, names: 2, morphology: 0 });
+  assert.deepEqual(report.counts, {
+    words: 2,
+    lexicon: 2,
+    names: 2,
+    morphology: 0,
+    strongsHebrew: 0,
+    bdb: 0,
+  });
   assert.deepEqual(report.issues, []);
   assert.equal(scalar(db, 'SELECT count(*) FROM words'), 2);
   assert.equal(scalar(db, "SELECT gloss FROM lexicon WHERE dstrong = 'H7704G'"), 'land: country');

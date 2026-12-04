@@ -106,6 +106,31 @@ export type TranslationVerse = z.infer<typeof translationVerseRow>;
 
 /** One word of the Hebrew text (TAHOT), in English and Hebrew numbering. */
 export type Word = z.infer<typeof wordRow>;
+const strongsHebrewRow = z.object({
+  strong: z.string(),
+  lemma: z.string(),
+  transliteration: z.string(),
+  pronunciation: z.string(),
+  morph: z.string(),
+  derivation: z.string(),
+  definition: z.string(),
+  kjvUsage: z.string(),
+});
+
+const bdbRow = z.object({
+  id: z.string(),
+  language: z.string(),
+  headword: z.string(),
+  pos: z.string(),
+  primary: z.string(),
+  article: z.string(),
+});
+
+/** An entry of Strong's Hebrew dictionary (Open Scriptures, public domain). */
+export type StrongsHebrew = z.infer<typeof strongsHebrewRow>;
+/** A Brown-Driver-Briggs article (unfoldingWord BDB-Enhanced). */
+export type BdbArticle = z.infer<typeof bdbRow>;
+
 /** One TBESH lexicon entry. */
 export type LexiconEntry = z.infer<typeof lexiconRow>;
 /** One full morphology code with its explanation (TEHMC, TEGMC). */
@@ -160,6 +185,10 @@ export interface BibleRepo {
    * Russian Synodal from the numbers the RST module marks. The New Testament has KJV numbering for "heb".
    */
   schemeIndex(book: Book, scheme: Scheme): SchemeIndex;
+  /** Strong's own entry for a plain Hebrew number such as "H7704"; null if there is none. */
+  strongsHebrew(strong: string): StrongsHebrew | null;
+  /** The BDB articles mapped to a plain Hebrew number such as "H7704", in BDB order. */
+  bdbArticles(strong: string): BdbArticle[];
 }
 
 const WORD_COLUMNS = `book, chapter, verse, heb_chapter AS hebChapter, heb_verse AS hebVerse, position,
@@ -277,6 +306,17 @@ export const createBibleRepo = (db: DatabaseSync): BibleRepo => {
      WHERE version = ? AND book = ? ORDER BY chapter, verse`,
     z.object({ chapter: z.number(), verse: z.number(), nativeRef: z.string().nullable() }),
   );
+  const strongsHebrewByKey = query(
+    `SELECT strong, lemma, transliteration, pronunciation, morph, derivation, definition, kjv_usage AS kjvUsage
+     FROM strongs_hebrew WHERE strong = ?`,
+    strongsHebrewRow,
+  );
+  const bdbByStrong = query(
+    `SELECT b.id, b.language, b.headword, b.pos, b.primary_gloss AS "primary", b.article
+     FROM bdb_strong m JOIN bdb b ON b.id = m.bdb_id WHERE m.strong = ? ORDER BY b.ord`,
+    bdbRow,
+  );
+
   // The database is read-only, so an index is built once per book and numbering.
   const indexes = new Map<string, SchemeIndex>();
   const buildIndex = (book: Book, scheme: Scheme): SchemeIndex => {
@@ -358,6 +398,8 @@ export const createBibleRepo = (db: DatabaseSync): BibleRepo => {
     },
     translationVerses: (version, { book, start, end }) =>
       translationRange(version, book.id, start.chapter, start.verse, end.chapter, end.verse),
+    strongsHebrew: (strong) => strongsHebrewByKey(strong)[0] ?? null,
+    bdbArticles: (strong) => bdbByStrong(strong),
     schemeIndex: (book, scheme) => {
       const key = `${scheme} ${book.id}`;
       const cached = indexes.get(key);

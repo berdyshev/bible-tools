@@ -48,6 +48,8 @@ const failingRepo: BibleRepo = {
   tipnr: boom,
   translations: boom,
   translationVerses: boom,
+  strongsHebrew: boom,
+  bdbArticles: boom,
   schemeIndex: boom,
 };
 

@@ -77,17 +77,27 @@ export type NativeRow = {
   readonly nativeRef: string | null;
 };
 
-const NATIVE_RE = /^(\d+):(\d+)(?:-(\d+))?$/;
+/** Verses `from` to `to` of chapter `c`. */
+const run = (c: number, from: number, to: number): Slot[] =>
+  Array.from({ length: Math.max(to - from + 1, 0) }, (_, i) => ({ chapter: c, verse: from + i }));
 
-/** The own numbers a stored `native_ref` names: `13:2`, or `3:1-2` for two verses on one slot. */
+const NATIVE_RE = /^(\d+):(\d+)(?:-(?:(\d+):)?(\d+))?$/;
+
+/**
+ * The own numbers a stored `native_ref` names: `13:2`, `3:1-2` for two verses on one slot, or `3:31-4:2`
+ * across chapters (its first verse and the verses of its last chapter: the first chapter's end is unknown).
+ */
 const ownVerses = (row: NativeRow): Slot[] => {
   if (row.nativeRef === null) return [{ chapter: row.chapter, verse: row.verse }];
   const m = NATIVE_RE.exec(row.nativeRef);
   if (m === null) return [];
   const chapter = Number(m[1]);
   const first = Number(m[2]);
-  const last = m[3] === undefined ? first : Number(m[3]);
-  return Array.from({ length: last - first + 1 }, (_, i) => ({ chapter, verse: first + i }));
+  const endChapter = m[3] === undefined ? chapter : Number(m[3]);
+  const last = m[4] === undefined ? first : Number(m[4]);
+  return endChapter === chapter
+    ? run(chapter, first, last)
+    : [{ chapter, verse: first }, ...run(endChapter, 1, last)];
 };
 
 /** A translation's own numbering, from the numbers its module marks on the KJV slots. */

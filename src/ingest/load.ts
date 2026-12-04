@@ -429,7 +429,7 @@ export const load = (
   const withoutBdb = db
     .prepare(
       `SELECT DISTINCT strong_base FROM words
-       WHERE strong_base GLOB 'H[0-8][0-9][0-9][0-9]'
+       WHERE strong_base GLOB 'H[0-8][0-9][0-9][0-9]' AND strong_base <= 'H8674'
          AND strong_base NOT IN (SELECT strong FROM bdb_strong)
        ORDER BY strong_base`,
     )

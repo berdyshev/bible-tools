@@ -188,20 +188,27 @@ export const getOriginal = defineTool({
     }
     const span = spanOf(passage, boundsIn(repo, passage.book, passage.versification));
     if (!span.ok) return span;
-    const verses = Array.from(versesWithWords(repo, span.value));
+    // Verses are read lazily: the cap stops reading one verse after the last it shows.
+    const read: PassageVerse[] = [];
+    const recorded = function* () {
+      for (const verse of versesWithWords(repo, span.value)) {
+        read.push(verse);
+        yield verse;
+      }
+    };
     const { text, shown } = cappedBlocks(
       'get_original',
       span.value,
       header(formatSpan(span.value), span.value.book, span.value.versification),
-      blocksOf(verses, morphology === true),
+      blocksOf(recorded(), morphology === true),
     );
     return ok({
       text,
       structured: {
         ref: formatSpan(span.value),
         versification: span.value.versification,
-        verses: verses.slice(0, shown).map(structuredVerse),
-        truncated: shown < verses.length,
+        verses: read.slice(0, shown).map(structuredVerse),
+        truncated: shown < read.length,
       },
     });
   },

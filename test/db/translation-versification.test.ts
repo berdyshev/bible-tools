@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createBibleRepo } from '../../src/data/repo.ts';
-import { getTranslation, outputSchema } from '../../src/tools/get-translation.ts';
+import { getTranslation, outputSchema, placeVerses } from '../../src/tools/get-translation.ts';
+import { normalizeBook } from '../../src/domain/books.ts';
+import { spanOf } from '../../src/domain/ref.ts';
+import { cappedBlocks } from '../../src/tools/passage.ts';
+import { nativeIndex } from '../../src/domain/versification.ts';
 import { fixtureDbWith } from '../helpers/fixture-db.ts';
 import { PSALM_3 } from '../helpers/psalm-fixture.ts';
 import { textOf } from '../helpers/tool-text.ts';
@@ -11,6 +15,10 @@ const MALACHI = [
   'Mal.4.1(3.19)#01=L\tכִּֽי\\־\tki-\tfor\t{H3588A}\\H9014\tHTc\t\t\tH3588A\t\t\t{H3588A=כִּי=for}\\H9014=־=link\t\t\t\t\t',
   'Mal.4.2(3.20)#01=L\tוְ/זָרְחָ֨ה\tve./za.re.Chah\tand/ it will rise\tH9001/{H2224}\tHc/Vqq3fs\t\t\tH2224\t\t\tH9001=ו=&/{H2224=זָרַח=to rise}\t\t\t\t\t',
 ];
+
+const kingsBook = normalizeBook('1Kgs');
+assert.ok(kingsBook.ok);
+const kings = kingsBook.value;
 
 const repo = createBibleRepo(fixtureDbWith([...PSALM_3, ...MALACHI]));
 
@@ -86,4 +94,56 @@ void test('a verse the numbering does not have is an error with its range', () =
   const result = call('Mal 3:25', 'kjv', 'heb');
   assert.equal(result.isError, true);
   assert.match(textOf(result), /Malachi 3 has no verse 25/);
+});
+
+// Ohienko marks KJV 1Kgs 20:2 as its own 20:2-3; Hebrew 20:3 sits on KJV 20:2 and 20:3.
+void test('the own number of a verse on several slots runs from the first start to the last end', () => {
+  const index = nativeIndex([
+    { chapter: 20, verse: 2, nativeRef: null },
+    { chapter: 20, verse: 3, nativeRef: null },
+  ]);
+  const span = spanOf(
+    { kind: 'verse', book: kings, chapter: 20, verse: 3, versification: 'eng' },
+    index.bounds,
+  );
+  assert.ok(span.ok);
+  const placed = placeVerses(
+    span.value,
+    {
+      slots: () => [
+        { chapter: 20, verse: 2 },
+        { chapter: 20, verse: 3 },
+      ],
+      bounds: index.bounds,
+    },
+    [
+      { chapter: 20, verse: 2, nativeRef: '20:2-3', text: 'a' },
+      { chapter: 20, verse: 3, nativeRef: '20:4', text: 'b' },
+    ],
+  );
+  assert.equal(placed[0]?.ownRef, '20:2-4');
+});
+
+void test('a cut passage in another numbering says which numbering the next call takes', () => {
+  const span = spanOf({ kind: 'chapter', book: kings, chapter: 1, versification: 'eng' }, () => ({
+    first: 1,
+    last: 12,
+  }));
+  assert.ok(span.ok);
+  const blocks = Array.from({ length: 12 }, (_, i) => ({
+    ref: { kind: 'verse', book: kings, chapter: 1, verse: i + 1, versification: 'eng' } as const,
+    text: `1:${i + 1} x`,
+  }));
+  const { text, shown } = cappedBlocks('get_translation', span.value, 'h', blocks, ', versification "heb"');
+  assert.equal(shown, 10);
+  assert.equal(
+    text.split('\n').at(-1),
+    'truncated — call get_translation again with "1 Kings 1:11-12", versification "heb"',
+  );
+});
+
+void test('a New Testament passage asked in Hebrew numbering is labelled KJV numbering', () => {
+  const result = getTranslation.call({ ref: 'Rom 16:25', version: 'rst', versification: 'heb' }, repo);
+  assert.match(textOf(result).split('\n')[0] ?? '', /, KJV numbering/);
+  assert.equal(outputSchema.parse(result.structuredContent).versification, 'kjv');
 });

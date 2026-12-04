@@ -82,3 +82,14 @@ void test('KJV numbering maps every verse to itself within the KJV verse counts'
   assert.deepEqual(index.slots(3, 19), []);
   assert.deepEqual(index.bounds(4), { first: 1, last: 6 });
 });
+
+void test('an own range across chapters maps its first verse and the verses of the last chapter', () => {
+  const index = nativeIndex([{ chapter: 3, verse: 31, nativeRef: '3:31-4:2' }]);
+  for (const [c, v] of [
+    [3, 31],
+    [4, 1],
+    [4, 2],
+  ] as const) {
+    assert.deepEqual(index.slots(c, v), [{ chapter: 3, verse: 31 }], `${c}:${v}`);
+  }
+});

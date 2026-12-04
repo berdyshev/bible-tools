@@ -147,7 +147,11 @@ void test('an invalid input is 400 with the error kind and the hint the tools gi
 });
 
 void test('a missing or invalid parameter is 400 invalid_arguments', async () => {
-  for (const path of ['/api/v1/translation?ref=Ruth%201:1', '/api/v1/occurrences?strong=H1&limit=x']) {
+  for (const path of [
+    '/api/v1/translation?ref=Ruth%201:1',
+    '/api/v1/occurrences?strong=H1&limit=x',
+    '/api/v1/original?ref=Ruth%201:1&morphology=yes',
+  ]) {
     const response = await get(path);
     assert.equal(response.status, 400, path);
     assert.equal(errorBody.parse(await response.json()).error, 'invalid_arguments', path);

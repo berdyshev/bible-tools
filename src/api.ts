@@ -52,7 +52,10 @@ const argsOf = (params: URLSearchParams, types: ParamTypes): Record<string, unkn
   const args: Record<string, unknown> = {};
   for (const [key, value] of params) {
     if (types.numbers?.includes(key) === true) args[key] = value.trim() === '' ? Number.NaN : Number(value);
-    else if (types.booleans?.includes(key) === true) args[key] = value === 'true' || value === '1';
+    // Anything else stays a string, so the schema rejects it instead of reading it as false.
+    else if (types.booleans?.includes(key) === true)
+      args[key] =
+        value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : value;
     else args[key] = value;
   }
   return args;

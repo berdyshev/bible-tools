@@ -102,11 +102,20 @@ export type PlacedVerse = {
 
 const at = (chapter: number, verse: number): string => `${chapter}:${verse}`;
 
-/** `3:1`, `3:1-2` or `3:31-4:2` for the first and last of `refs`. */
+/** The last verse of a ref that may be a range: `20:4` of `20:2-4`, `4:2` of `3:31-4:2`. */
+const endOf = (ref: string): string => {
+  const [start = '', end] = ref.split('-');
+  if (end === undefined) return start;
+  return end.includes(':') ? end : `${start.split(':')[0] ?? ''}:${end}`;
+};
+
+/** `3:1`, `3:1-2` or `3:31-4:2`: from the start of the first of `refs` to the end of the last. */
 const joinRefs = (refs: readonly string[]): string | null => {
-  const first = refs[0];
-  const last = refs.at(-1);
-  if (first === undefined || last === undefined) return null;
+  const firstRef = refs[0];
+  const lastRef = refs.at(-1);
+  if (firstRef === undefined || lastRef === undefined) return null;
+  const first = firstRef.split('-')[0] ?? '';
+  const last = endOf(lastRef);
   if (first === last) return first;
   const [firstChapter] = first.split(':');
   const [lastChapter, lastVerse] = last.split(':');
@@ -163,6 +172,8 @@ const render = (
     span,
     header(span, meta, scheme, hasEmpty),
     verses.map((v) => ({ ref: v.ref, text: verseLine(v, meta.label) })),
+    // The next call reads the reference in KJV numbering unless it is told otherwise.
+    scheme === 'kjv' ? '' : `, versification "${scheme}"`,
   );
   return { text, shown: verses.slice(0, shown) };
 };
@@ -213,9 +224,11 @@ export const getTranslation = defineTool({
   input: inputSchema,
   output: outputSchema,
   run: ({ ref, version, versification }, repo) => {
-    const scheme = versification ?? 'kjv';
-    const parsed = parsePassage(ref, scheme === 'heb' ? 'heb' : 'eng');
+    const requested = versification ?? 'kjv';
+    const parsed = parsePassage(ref, requested === 'heb' ? 'heb' : 'eng');
     if (!parsed.ok) return parsed;
+    // The New Testament has no Hebrew numbering; it is read, and labelled, as KJV.
+    const scheme = requested === 'heb' && parsed.value.book.testament === 'NT' ? 'kjv' : requested;
     const index = repo.schemeIndex(parsed.value.book, scheme);
     const span = spanOf(parsed.value, index.bounds);
     if (!span.ok) return err(scheme === 'kjv' ? kjvNote(span.error, repo) : span.error);

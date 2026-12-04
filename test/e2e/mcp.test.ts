@@ -145,6 +145,7 @@ void test('a failing repository gives a generic error and the details go to stde
     morphologyCode: boom,
     translations: () => [],
     translationVerses: boom,
+    schemeIndex: boom,
   });
   const logged: unknown[][] = [];
   const original = console.error;
@@ -247,6 +248,7 @@ void test('resource read failures do not leak internals', async () => {
     morphologyCode: boom,
     translations: () => [],
     translationVerses: boom,
+    schemeIndex: boom,
   });
   const original = console.error;
   console.error = () => {};

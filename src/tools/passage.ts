@@ -45,7 +45,15 @@ export const cappedPassage = (
   span: Span,
   header: string,
   blocks: Iterable<VerseBlock>,
-): string => {
+): string => cappedBlocks(tool, span, header, blocks).text;
+
+/** `cappedPassage`, with the number of blocks it shows. */
+export const cappedBlocks = (
+  tool: string,
+  span: Span,
+  header: string,
+  blocks: Iterable<VerseBlock>,
+): { readonly text: string; readonly shown: number } => {
   const lines = [header];
   let length = header.length;
   const it = blocks[Symbol.iterator]();
@@ -63,5 +71,6 @@ export const cappedPassage = (
     length += 1 + block.text.length;
     current = next;
   }
-  return lines.join('\n');
+  const cut = lines.length > 1 && current.done !== true;
+  return { text: lines.join('\n'), shown: lines.length - 1 - (cut ? 1 : 0) };
 };

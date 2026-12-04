@@ -1,13 +1,14 @@
 import { z } from 'zod/v4';
 import type { BibleRepo, TranslationMeta, TranslationVerse } from '../data/repo.ts';
 import { BOOKS } from '../domain/books.ts';
-import { kjvBounds } from '../domain/kjv.ts';
 import { formatSpan, parsePassage, spanOf, spanVerses } from '../domain/ref.ts';
-import type { Span } from '../domain/ref.ts';
+import type { Span, VerseRef } from '../domain/ref.ts';
+import { kjvIndex, SCHEMES } from '../domain/versification.ts';
+import type { Scheme, SchemeIndex, Slot } from '../domain/versification.ts';
 import type { InputError } from '../domain/errors.ts';
 import { err, ok } from '../domain/result.ts';
 import { VERSION_IDS, VERSIONS, type VersionId } from '../domain/versions.ts';
-import { MAX_CHARS, MAX_VERSES, cappedPassage, type VerseBlock } from './passage.ts';
+import { MAX_CHARS, MAX_VERSES, cappedBlocks } from './passage.ts';
 import { defineTool, describeTool } from './shared.ts';
 import type { DescriptionParts } from './shared.ts';
 
@@ -25,6 +26,33 @@ export const inputSchema = z.object({
   version: z
     .enum(VERSION_IDS, { error: `version must be one of ${versionList}` })
     .describe(`The translation: ${versionList}. One version per call.`),
+  versification: z
+    .enum(SCHEMES, {
+      error: 'versification must be "kjv" (default), "heb" (Hebrew/Leningrad) or "rst" (Russian Synodal)',
+    })
+    .optional()
+    .describe(
+      'The numbering `ref` is in: "kjv" (default), "heb" (Hebrew/Leningrad; Old Testament only, the New Testament keeps KJV numbering) or "rst" (Russian Synodal). The text is the same; only the numbers differ, e.g. Hebrew Malachi 3:19 is KJV Malachi 4:1.',
+    ),
+});
+
+export const outputSchema = z.object({
+  ref: z.string(),
+  version: z.enum(VERSION_IDS),
+  versification: z.enum(SCHEMES),
+  verses: z.array(
+    z.object({
+      /** `chapter:verse` in the requested numbering. */
+      ref: z.string(),
+      /** The KJV verses that hold it. */
+      kjv: z.array(z.string()),
+      /** Null if the translation lacks the verse or showed its text at an earlier verse. */
+      text: z.string().nullable(),
+      /** The translation's own number where it differs from `ref`. */
+      ownRef: z.string().nullable(),
+    }),
+  ),
+  truncated: z.boolean(),
 });
 
 export const descriptionParts: DescriptionParts = {
@@ -52,48 +80,102 @@ const legend = (meta: TranslationMeta, hasEmpty: boolean): string =>
     .map((entry) => `; ${entry}`)
     .join('');
 
-const header = (span: Span, meta: TranslationMeta, hasEmpty: boolean): string =>
-  `${formatSpan(span)} — ${meta.label} (${meta.title}), KJV numbering${legend(meta, hasEmpty)}`;
+const SCHEME_LABEL: Readonly<Record<Scheme, string>> = {
+  kjv: 'KJV numbering',
+  heb: 'Hebrew numbering',
+  rst: 'Russian Synodal numbering',
+};
 
-// The KJV number starts the line and the module's own number ends it, so the KJV number is always read first.
-const verseLine = (chapter: number, verse: number, row: TranslationVerse | undefined, label: string) => {
-  const number = `${chapter}:${verse}`;
-  if (row === undefined) return number;
-  const own = row.nativeRef === null ? '' : `  [${label} ${row.nativeRef}]`;
-  return `${number} ${row.text}${own}`;
+const header = (span: Span, meta: TranslationMeta, scheme: Scheme, hasEmpty: boolean): string =>
+  `${formatSpan(span)} — ${meta.label} (${meta.title}), ${SCHEME_LABEL[scheme]}${legend(meta, hasEmpty)}`;
+
+/** One verse of the requested numbering, with the text of the KJV slots that hold it. */
+export type PlacedVerse = {
+  readonly ref: VerseRef;
+  /** The KJV slots that hold the verse, `chapter:verse`. */
+  readonly kjv: readonly string[];
+  /** The text, or null if the translation lacks it or has already shown it for an earlier verse. */
+  readonly text: string | null;
+  /** The translation's own number for the verse where it differs from the requested one; null otherwise. */
+  readonly ownRef: string | null;
+};
+
+const at = (chapter: number, verse: number): string => `${chapter}:${verse}`;
+
+/** `3:1`, `3:1-2` or `3:31-4:2` for the first and last of `refs`. */
+const joinRefs = (refs: readonly string[]): string | null => {
+  const first = refs[0];
+  const last = refs.at(-1);
+  if (first === undefined || last === undefined) return null;
+  if (first === last) return first;
+  const [firstChapter] = first.split(':');
+  const [lastChapter, lastVerse] = last.split(':');
+  return firstChapter === lastChapter ? `${first}-${lastVerse ?? ''}` : `${first}-${last}`;
 };
 
 /**
- * A passage in one translation, one line per verse, within the verse and character caps; a cut passage
- * ends with the call that returns the rest.
+ * The verses of `span` in the numbering of `index`, each with the text of its KJV slots; a slot's text is
+ * shown once, at the first verse that holds it.
+ */
+export const placeVerses = (
+  span: Span,
+  index: SchemeIndex,
+  rows: readonly TranslationVerse[],
+): PlacedVerse[] => {
+  const byRef = new Map(rows.map((v) => [at(v.chapter, v.verse), v]));
+  const shown = new Set<string>();
+  return Array.from(spanVerses(span, index.bounds), (ref): PlacedVerse => {
+    const slots = index.slots(ref.chapter, ref.verse).map((s) => at(s.chapter, s.verse));
+    const present = slots.flatMap((slot) => {
+      const row = byRef.get(slot);
+      return row === undefined ? [] : [{ slot, row }];
+    });
+    const fresh = present.filter((p) => !shown.has(p.slot));
+    for (const p of fresh) shown.add(p.slot);
+    const own = joinRefs(present.map((p) => p.row.nativeRef ?? p.slot));
+    return {
+      ref,
+      kjv: slots,
+      text: fresh.length === 0 ? null : fresh.map((p) => p.row.text).join(' '),
+      ownRef: own === at(ref.chapter, ref.verse) ? null : own,
+    };
+  });
+};
+
+// The requested number starts the line and the translation's own number ends it, so the requested number is
+// always read first.
+const verseLine = (verse: PlacedVerse, label: string): string => {
+  const number = at(verse.ref.chapter, verse.ref.verse);
+  const own = verse.ownRef === null ? '' : `  [${label} ${verse.ownRef}]`;
+  return verse.text === null ? `${number}${own}` : `${number} ${verse.text}${own}`;
+};
+
+/** The passage as text and the verses it shows; a cut passage ends with the call that returns the rest. */
+const render = (
+  span: Span,
+  meta: TranslationMeta,
+  scheme: Scheme,
+  verses: readonly PlacedVerse[],
+): { readonly text: string; readonly shown: readonly PlacedVerse[] } => {
+  const hasEmpty = verses.some((v) => v.text === null);
+  const { text, shown } = cappedBlocks(
+    'get_translation',
+    span,
+    header(span, meta, scheme, hasEmpty),
+    verses.map((v) => ({ ref: v.ref, text: verseLine(v, meta.label) })),
+  );
+  return { text, shown: verses.slice(0, shown) };
+};
+
+/**
+ * A passage in one translation, in KJV numbering, one line per verse, within the verse and character caps; a
+ * cut passage ends with the call that returns the rest.
  */
 export const formatTranslation = (
   span: Span,
   meta: TranslationMeta,
   verses: readonly TranslationVerse[],
-): string => {
-  const byRef = new Map(verses.map((v) => [`${v.chapter}:${v.verse}`, v]));
-  const hasEmpty = Array.from(spanVerses(span, kjvBounds(span.book))).some(
-    (r) => !byRef.has(`${r.chapter}:${r.verse}`),
-  );
-  return cappedPassage(
-    'get_translation',
-    span,
-    header(span, meta, hasEmpty),
-    blocksOf(span, byRef, meta.label),
-  );
-};
-
-function* blocksOf(
-  span: Span,
-  byRef: ReadonlyMap<string, TranslationVerse>,
-  label: string,
-): Generator<VerseBlock> {
-  for (const ref of spanVerses(span, kjvBounds(span.book))) {
-    const row = byRef.get(`${ref.chapter}:${ref.verse}`);
-    yield { ref, text: verseLine(ref.chapter, ref.verse, row, label) };
-  }
-}
+): string => render(span, meta, 'kjv', placeVerses(span, kjvIndex(span.book), verses)).text;
 
 /**
  * Where a verse that KJV numbering lacks stands in it; the cases where the English numbering of get_original
@@ -129,12 +211,51 @@ export const getTranslation = defineTool({
   title: 'Verse text in a translation',
   description,
   input: inputSchema,
-  run: ({ ref, version }, repo) => {
-    const parsed = parsePassage(ref, 'eng');
+  output: outputSchema,
+  run: ({ ref, version, versification }, repo) => {
+    const scheme = versification ?? 'kjv';
+    const parsed = parsePassage(ref, scheme === 'heb' ? 'heb' : 'eng');
     if (!parsed.ok) return parsed;
-    const span = spanOf(parsed.value, kjvBounds(parsed.value.book));
-    if (!span.ok) return err(kjvNote(span.error, repo));
+    const index = repo.schemeIndex(parsed.value.book, scheme);
+    const span = spanOf(parsed.value, index.bounds);
+    if (!span.ok) return err(scheme === 'kjv' ? kjvNote(span.error, repo) : span.error);
     const meta = metaOf(repo, version);
-    return ok({ text: formatTranslation(span.value, meta, repo.translationVerses(version, span.value)) });
+    const verses = placeVerses(span.value, index, slotRows(repo, version, span.value, index));
+    const { text, shown } = render(span.value, meta, scheme, verses);
+    return ok({
+      text,
+      structured: {
+        ref: formatSpan(span.value),
+        version,
+        versification: scheme,
+        verses: shown.map((v) => ({
+          ref: at(v.ref.chapter, v.ref.verse),
+          kjv: [...v.kjv],
+          text: v.text,
+          ownRef: v.ownRef,
+        })),
+        truncated: shown.length < verses.length,
+      },
+    });
   },
 });
+
+/** The stored verses of every KJV slot the passage's verses sit on. */
+const slotRows = (
+  repo: BibleRepo,
+  version: VersionId,
+  span: Span,
+  index: SchemeIndex,
+): TranslationVerse[] => {
+  const slots = Array.from(spanVerses(span, index.bounds)).flatMap((r) => index.slots(r.chapter, r.verse));
+  const first = slots.reduce<Slot | undefined>(
+    (a, s) => (a === undefined || before(s, a) ? s : a),
+    undefined,
+  );
+  const last = slots.reduce<Slot | undefined>((a, s) => (a === undefined || before(a, s) ? s : a), undefined);
+  if (first === undefined || last === undefined) return [];
+  return repo.translationVerses(version, { ...span, start: first, end: last });
+};
+
+const before = (a: Slot, b: Slot): boolean =>
+  a.chapter < b.chapter || (a.chapter === b.chapter && a.verse < b.verse);

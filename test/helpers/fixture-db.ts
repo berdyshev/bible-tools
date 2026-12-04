@@ -19,12 +19,12 @@ const translationLines = (version: string): TranslationLine[] =>
       return { book, chapter: Number(chapter), verse: Number(verse), line: rest.join('\t') };
     });
 
-const populate = (db: DatabaseSync): DatabaseSync => {
+const populate = (db: DatabaseSync, extraTahot: readonly string[] = []): DatabaseSync => {
   createSchema(db);
   const report = load(
     db,
     {
-      tahot: lines('TAHOT-Ruth.txt'),
+      tahot: [...lines('TAHOT-Ruth.txt'), ...extraTahot],
       tagnt: lines('TAGNT-John1.txt'),
       tbesh: [...lines('TBESH.txt'), ...lines('TBESG.txt')],
       tipnr: lines('TIPNR.txt'),
@@ -47,6 +47,13 @@ const populate = (db: DatabaseSync): DatabaseSync => {
 
 /** In-memory database with the Ruth and John 1 fixtures and the translation excerpts; build it once per test file. */
 export const fixtureDb = (): DatabaseSync => populate(new DatabaseSync(':memory:'));
+
+/**
+ * The fixture database plus TAHOT word lines after Ruth (in canonical book order), for the places where the
+ * Hebrew numbering differs from the English one.
+ */
+export const fixtureDbWith = (extraTahot: readonly string[]): DatabaseSync =>
+  populate(new DatabaseSync(':memory:'), extraTahot);
 
 /** Writes the fixture database to `<dir>/fixture.sqlite` and returns its path. */
 export const buildFixtureDbFile = (dir: string): string => {

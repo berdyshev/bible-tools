@@ -4,6 +4,9 @@ import { normalizeBook, BOOKS } from '../domain/books.ts';
 import type { Span, VerseBounds, VerseRef, Scope, Versification } from '../domain/ref.ts';
 import type { Strong } from '../domain/strong.ts';
 import { VERSION_IDS, VERSIONS, type Version, type VersionId } from '../domain/versions.ts';
+import { hebIndex, kjvIndex, nativeIndex } from '../domain/versification.ts';
+import type { Scheme, SchemeIndex } from '../domain/versification.ts';
+import type { Book } from '../domain/books.ts';
 
 const bool = z.number().transform((n) => n === 1);
 const tags = z
@@ -152,6 +155,11 @@ export interface BibleRepo {
   translations(): readonly TranslationMeta[];
   /** The verses of `version` within `span` (KJV numbering) that the translation has, in text order. */
   translationVerses(version: VersionId, span: Span): TranslationVerse[];
+  /**
+   * How `book`'s verses in `scheme` sit on KJV slots: Hebrew numbering from the words of the original,
+   * Russian Synodal from the numbers the RST module marks. The New Testament has KJV numbering for "heb".
+   */
+  schemeIndex(book: Book, scheme: Scheme): SchemeIndex;
 }
 
 const WORD_COLUMNS = `book, chapter, verse, heb_chapter AS hebChapter, heb_verse AS hebVerse, position,
@@ -259,6 +267,24 @@ export const createBibleRepo = (db: DatabaseSync): BibleRepo => {
     );
   };
 
+  const versePairs = query(
+    `SELECT heb_chapter AS hebChapter, heb_verse AS hebVerse, chapter, verse FROM words WHERE book = ?
+     GROUP BY heb_chapter, heb_verse, chapter, verse ORDER BY min(id)`,
+    z.object({ hebChapter: z.number(), hebVerse: z.number(), chapter: z.number(), verse: z.number() }),
+  );
+  const nativeRows = query(
+    `SELECT chapter, verse, native_ref AS nativeRef FROM translation_verses
+     WHERE version = ? AND book = ? ORDER BY chapter, verse`,
+    z.object({ chapter: z.number(), verse: z.number(), nativeRef: z.string().nullable() }),
+  );
+  // The database is read-only, so an index is built once per book and numbering.
+  const indexes = new Map<string, SchemeIndex>();
+  const buildIndex = (book: Book, scheme: Scheme): SchemeIndex => {
+    if (scheme === 'rst') return nativeIndex(nativeRows('rst', book.id));
+    if (scheme === 'heb' && book.testament === 'OT') return hebIndex(versePairs(book.id));
+    return kjvIndex(book);
+  };
+
   let translationList: readonly TranslationMeta[] | undefined;
 
   return {
@@ -332,5 +358,13 @@ export const createBibleRepo = (db: DatabaseSync): BibleRepo => {
     },
     translationVerses: (version, { book, start, end }) =>
       translationRange(version, book.id, start.chapter, start.verse, end.chapter, end.verse),
+    schemeIndex: (book, scheme) => {
+      const key = `${scheme} ${book.id}`;
+      const cached = indexes.get(key);
+      if (cached !== undefined) return cached;
+      const index = buildIndex(book, scheme);
+      indexes.set(key, index);
+      return index;
+    },
   };
 };

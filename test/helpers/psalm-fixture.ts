@@ -7,7 +7,7 @@ const RAW = fileURLToPath(new URL('../fixtures/raw/', import.meta.url));
 const lines = (name: string): string[] => readFileSync(`${RAW}${name}`, 'utf8').split('\n');
 
 /** Word lines of Psalm 3 verses 0 to 2 (English numbering), copied unchanged from TAHOT; verse 0 is the superscription. */
-const PSALM_3: readonly string[] = [
+export const PSALM_3: readonly string[] = [
   'Psa.3.0(3.1)#01=L\tמִזְמ֥וֹר\tmiz.Mor\ta psalm\t{H4210}\tHNcmsa\t\t\tH4210\t\t\t{H4210=מִזְמוֹר=melody}\t\t\t\t\t',
   'Psa.3.0(3.1)#02=L\tלְ/דָוִ֑ד\tle./da.Vid\tof/ David\tH9005/{H1732}\tHR/Npm\t\t\tH1732\t\t\tH9005=ל=to/{H1732=דָּוִד=David»David@Rut.4.17-Rev}\t\t\t\t\t',
   'Psa.3.0(3.1)#03=L\tבְּ֝/בָרְח֗/וֹ\tbe./va.re.Ch/o\twhen/ fled/ he\tH9003/{H1272}/H9043\tHR/Vqcc/Sp3ms\t\t\tH1272\t\t\tH9003=ב=in/{H1272=בָּרַח=to flee}/H9043=Ss3m=he\t\t\t\t\t',

@@ -9,7 +9,7 @@ import {
   MAX_CHARS,
   MAX_VERSES,
   boundsIn,
-  cappedPassage,
+  cappedBlocks,
   missingVerse,
   numberingLabel,
   originalLanguage,
@@ -34,6 +34,33 @@ export const inputSchema = z.object({
     .describe(
       "Show each word's morphology code (e.g. `V-IAI-3S`, `HC/Vqw3ms`) before the original text, for explain_morphology. Default false.",
     ),
+});
+
+const wordSchema = z.object({
+  position: z.number(),
+  original: z.string(),
+  transliteration: z.string(),
+  gloss: z.string(),
+  strong: z.string().nullable(),
+  /** Morphology code as get_original shows it with `morphology: true`; empty if the word has none. */
+  morph: z.string(),
+  isProperName: z.boolean(),
+  nameKind: z.string().nullable(),
+});
+
+export const outputSchema = z.object({
+  ref: z.string(),
+  versification: z.enum(['eng', 'heb']),
+  verses: z.array(
+    z.object({
+      /** `chapter:verse` in the requested numbering. */
+      ref: z.string(),
+      /** True for a New Testament verse shown from the traditional text because Nestlé-Aland lacks it. */
+      notInNestleAland: z.boolean(),
+      words: z.array(wordSchema),
+    }),
+  ),
+  truncated: z.boolean(),
 });
 
 export const descriptionParts: DescriptionParts = {
@@ -100,12 +127,27 @@ export type PassageVerse = { readonly ref: VerseRef; readonly words: readonly Ve
  * caps; a cut passage ends with the call that returns the rest.
  */
 export const formatPassage = (span: Span, verses: Iterable<PassageVerse>, morphology = false): string =>
-  cappedPassage(
+  cappedBlocks(
     'get_original',
     span,
     header(formatSpan(span), span.book, span.versification),
     blocksOf(verses, morphology),
-  );
+  ).text;
+
+const structuredVerse = ({ ref, words }: PassageVerse) => ({
+  ref: `${ref.chapter}:${ref.verse}`,
+  notInNestleAland: notInNestleAland(ref.book, words),
+  words: words.map((w) => ({
+    position: w.position,
+    original: w.original,
+    transliteration: w.transliteration,
+    gloss: w.gloss,
+    strong: w.strong,
+    morph: w.morphRaw,
+    isProperName: w.isProperName,
+    nameKind: w.nameKind,
+  })),
+});
 
 function* blocksOf(verses: Iterable<PassageVerse>, morphology: boolean): Generator<VerseBlock> {
   for (const { ref, words } of verses) {
@@ -126,19 +168,41 @@ export const getOriginal = defineTool({
   title: 'Original-language words of a verse',
   description,
   input: inputSchema,
+  output: outputSchema,
   run: ({ ref, versification, morphology }, repo) => {
     const parsed = parsePassage(ref, versification ?? 'eng');
     if (!parsed.ok) return parsed;
-    if (parsed.value.kind !== 'verse') {
-      const span = spanOf(parsed.value, boundsIn(repo, parsed.value.book, parsed.value.versification));
-      return span.ok
-        ? ok({ text: formatPassage(span.value, versesWithWords(repo, span.value), morphology === true) })
-        : span;
+    const passage = parsed.value;
+    if (passage.kind === 'verse') {
+      const words = repo.verseWords(passage);
+      if (words.length === 0) return err(missingVerse(repo, passage));
+      return ok({
+        text: formatVerse(passage, words, morphology === true),
+        structured: {
+          ref: formatRef(passage),
+          versification: passage.versification,
+          verses: [structuredVerse({ ref: passage, words })],
+          truncated: false,
+        },
+      });
     }
-    const words = repo.verseWords(parsed.value);
-    if (words.length === 0) {
-      return err(missingVerse(repo, parsed.value));
-    }
-    return ok({ text: formatVerse(parsed.value, words, morphology === true) });
+    const span = spanOf(passage, boundsIn(repo, passage.book, passage.versification));
+    if (!span.ok) return span;
+    const verses = Array.from(versesWithWords(repo, span.value));
+    const { text, shown } = cappedBlocks(
+      'get_original',
+      span.value,
+      header(formatSpan(span.value), span.value.book, span.value.versification),
+      blocksOf(verses, morphology === true),
+    );
+    return ok({
+      text,
+      structured: {
+        ref: formatSpan(span.value),
+        versification: span.value.versification,
+        verses: verses.slice(0, shown).map(structuredVerse),
+        truncated: shown < verses.length,
+      },
+    });
   },
 });

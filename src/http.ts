@@ -15,6 +15,7 @@ import {
 import { DatabaseNotFoundError, openDb } from './data/db.ts';
 import { createBibleRepo } from './data/repo.ts';
 import { createServer } from './server.ts';
+import { createApi } from './api.ts';
 import { createRateLimiter } from './rate-limit.ts';
 
 const hostnames = z
@@ -69,6 +70,24 @@ const handler = createMcpHandler(() => createServer({ repo }), {
 const limiter = createRateLimiter({ limit: env.RATE_LIMIT, windowMs: 60_000 });
 const GLOBAL_KEY = 'global';
 
+const api = createApi(repo);
+
+/** The rate limit, then the Host and Origin checks; null when the request may go on. */
+const guard = (request: Request): Response | null => {
+  const decision = limiter(GLOBAL_KEY);
+  if (!decision.allowed) {
+    return Response.json(
+      { error: 'rate_limited' },
+      { status: 429, headers: { 'Retry-After': decision.retryAfterSeconds.toString() } },
+    );
+  }
+  return (
+    hostHeaderValidationResponse(request, allowedHosts) ??
+    originValidationResponse(request, allowedOrigins) ??
+    null
+  );
+};
+
 const route = async (request: Request): Promise<Response> => {
   const { pathname } = new URL(request.url);
 
@@ -76,21 +95,11 @@ const route = async (request: Request): Promise<Response> => {
     return Response.json({ status: 'ok' });
   }
 
-  if (pathname === '/mcp') {
-    const decision = limiter(GLOBAL_KEY);
-    if (!decision.allowed) {
-      return Response.json(
-        { error: 'rate_limited' },
-        { status: 429, headers: { 'Retry-After': decision.retryAfterSeconds.toString() } },
-      );
-    }
+  if (pathname === '/mcp') return guard(request) ?? handler.fetch(request);
 
-    return (
-      hostHeaderValidationResponse(request, allowedHosts) ??
-      originValidationResponse(request, allowedOrigins) ??
-      handler.fetch(request)
-    );
-  }
+  // The JSON API answers every path under /api/, with 404 for an unknown endpoint.
+  if (pathname.startsWith('/api/'))
+    return guard(request) ?? api(request) ?? new Response(null, { status: 404 });
 
   return new Response(null, { status: 404 });
 };

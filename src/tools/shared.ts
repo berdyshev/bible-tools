@@ -54,6 +54,11 @@ export type Tool<In extends Schema> = {
   readonly input: In;
   /** Runs the handler with the error handling the server applies. */
   readonly call: (args: Args<In>, repo: BibleRepo) => CallToolResult;
+  /** Runs the handler as is: an input error is a result, anything unexpected throws. */
+  readonly evaluate: (
+    args: Args<In>,
+    repo: BibleRepo,
+  ) => Result<{ readonly text: string; readonly structured?: unknown }, InputError>;
   readonly register: (server: McpServer, repo: BibleRepo) => void;
 };
 
@@ -114,6 +119,7 @@ export const defineTool = <In extends Schema, Out extends Schema | undefined = u
     description: spec.description,
     input: spec.input,
     call,
+    evaluate: spec.run,
     register,
   };
 };

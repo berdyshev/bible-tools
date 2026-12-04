@@ -15,6 +15,35 @@ published at <https://github.com/STEPBible/STEPBible-Data>.
   text for verses Nestlé-Aland lacks); the words themselves are unchanged. The
   excerpts under `test/fixtures/raw/` are unchanged lines of these files.
 
+The Hebrew meanings of TBESH are based on the abridged BDB of Online Bible; the TBESH header says that
+permission should be gained from Online Bible before these definitions are used in a project. For
+Hebrew Strong's numbers (H0001-H8674) `lookup_strong` therefore shows Strong's own text and the full
+BDB listed below instead; TBESH still provides the sense keys, lemmas and short glosses.
+
+## Hebrew lexicons
+
+### Brown-Driver-Briggs (unfoldingWord BDB-Enhanced)
+
+- Source: <https://github.com/unfoldingWord/Brown-Driver-Briggs-Enhanced>, commit
+  `5a7a632d6923641c4a71dbf23df719711e3d2041`; files `Entries/*.html` and `bdbToStrongsMapping.csv`.
+- Licence: the text of Brown, Driver and Briggs, *A Hebrew and English Lexicon of the Old Testament*
+  (1906) is in the public domain; the changes and additions of BDB-Enhanced are released under a
+  [CC BY](https://creativecommons.org/licenses/by/4.0/) licence. Contributors: Joel Ruark, J. de Joode,
+  Stephen Ku, Eliran Wong.
+- Changes: the HTML articles are converted to plain text (one line per stem and per sense); words in
+  scripts other than Hebrew and Aramaic, which the source has only as images, are shown as `[…]`; the
+  cross-reference stubs that follow an article are dropped. The excerpts under `test/fixtures/bdb/`
+  are unchanged files.
+
+### Strong's Hebrew dictionary (Open Scriptures)
+
+- Source: <https://github.com/openscriptures/strongs>, commit `0acd2f251c2d35ff8db2dece4e0593979d3ac223`,
+  file `hebrew/StrongHebrewG.xml`.
+- Licence: James Strong, *A Concise Dictionary of the Words in the Hebrew Bible* (1890), public domain.
+- Changes: only Strong's own notes (derivation, meaning, KJV renderings) are kept; the outline of
+  senses in the file, which comes from the abridged BDB of Online Bible, and the TWOT numbers are not
+  used. `test/fixtures/raw/StrongHebrewG.xml` holds unchanged entries of the file.
+
 ## Translations (theWord modules)
 
 The verse texts served by `get_translation` come from theWord Bible modules vendored in

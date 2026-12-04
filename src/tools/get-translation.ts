@@ -58,10 +58,10 @@ export const outputSchema = z.object({
 export const descriptionParts: DescriptionParts = {
   what:
     'Returns the text of a verse, verse range or chapter in one public-domain or freely licensed translation: King James Version, Darby, Elberfelder 1905 (German), Ohienko (Ukrainian) or Russian Synodal, ' +
-    'always in KJV verse numbering; where the translation numbers a verse differently, its own number is added at the end of the line.',
+    'in KJV verse numbering, or in Hebrew (Leningrad) or Russian Synodal numbering with `versification`; where the translation numbers a verse differently, its own number is added at the end of the line.',
   when: 'Use it to compare how a translation renders a passage; call it once per version you need, since each call returns a single version.',
   output:
-    'Output: a header line `Ruth 1:1-3 — KJV (King James Version), KJV numbering` with a legend for the markers the version uses, then one line per verse `1:2 text`, with the own number at the end (`13:1 text  [RST 13:2]`); a verse the version lacks or joins to another is a line with the number only (`8:37`), and the legend then says so. ' +
+    'Output: a header line `Ruth 1:1-3 — KJV (King James Version), KJV numbering` (or `Hebrew numbering`, `Russian Synodal numbering`) with a legend for the markers the version uses, then one line per verse `1:2 text`, with the own number at the end (`13:1 text  [RST 13:2]`); a verse the version lacks or joins to another is a line with the number only (`8:37`), and the legend then says so. ' +
     '`[…]` means words added by the translators, except in Elberfelder 1905 where it marks readings of the traditional text that the critical text omits; `⸨…⸩` is a note of the module (KJV marginal notes). Elberfelder 1905 shows no verse numbers of its own: its module marks them inconsistently; use get_original with versification "heb" for the Hebrew numbering. ' +
     `A range is capped at ${MAX_VERSES} verses and about ${MAX_CHARS} characters: a longer passage ends with \`truncated — call get_translation again with "Ruth 1:11-22"\`. ` +
     'KJV numbering differs from the English (NRSV) numbering of get_original in a few places: Psalm titles are verse 0 there but part of verse 1 here, and 2 Corinthians 13:12-14, 3 John 1:14-15 and Revelation 12:17-18/13:1 are divided differently.',

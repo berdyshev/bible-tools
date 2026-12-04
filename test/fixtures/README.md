@@ -15,6 +15,13 @@ Data created by [STEPBible.org](https://www.stepbible.org/) based on work at Tyn
 <https://github.com/STEPBible/STEPBible-Data> at commit `5de0a47f35f0fc13dfe1430d104e5db8a4285f9c`.
 Lines are copied unchanged; only a subset of the lines is kept.
 
+## Hebrew lexicons
+
+- `raw/StrongHebrewG.xml`: unchanged entries H2, H1254, H4124, H5281 and H7704 of Open Scriptures
+  `hebrew/StrongHebrewG.xml` (public domain), in a minimal wrapper.
+- `bdb/`: the unfoldingWord Brown-Driver-Briggs-Enhanced entry files mapped to those numbers and the
+  matching rows of `bdbToStrongsMapping.csv`, unchanged (BDB text public domain, markup CC BY).
+
 ## Translations
 
 `theword/<version>.tsv` holds lines of the theWord translation modules in `data/theword/` (the

@@ -25,7 +25,7 @@ agents that need grounded source-language data instead of guesses.
 
 ```sh
 pnpm install
-pnpm data:fetch   # downloads the STEPBible files at the pinned revision into data/raw/ (about 115 MB)
+pnpm data:fetch   # downloads the STEPBible files and the Hebrew lexicons at pinned revisions into data/raw/ (about 190 MB)
 pnpm data:build   # builds data/bible.sqlite (about 127 MB, takes under a minute)
 ```
 
@@ -41,8 +41,8 @@ the Hebrew (Leningrad) numbering of the Old Testament. The New Testament has onl
 | Tool            | What it does                                                                                 |
 | --------------- | -------------------------------------------------------------------------------------------- |
 | `get_original`     | The original words of a verse, a range (`Ruth 1:1-5`, `John 1:1-5`, up to 10 verses) or a chapter: Hebrew for the Old Testament, Greek for the New Testament, with transliteration, English gloss and Strong's numbers. `morphology: true` adds each word's morphology code. Long passages are cut at a verse boundary with a hint for the next call. |
-| `get_translation` | The text of a verse, range or chapter in one translation: `kjv`, `darby`, `elb1905`, `ohienko` or `rst`, in KJV numbering, with the version's own verse number at the line end where it differs (`[RST 13:2]`; Elberfelder numbers are not shown, as the module marks them inconsistently). One version and up to 10 verses per call. |
-| `lookup_strong` | The lexicon entry for one Hebrew or Greek Strong's number (`H7704G`, `G3056`), or a menu of its senses. A very long entry is shortened to the output budget. |
+| `get_translation` | The text of a verse, range or chapter in one translation: `kjv`, `darby`, `elb1905`, `ohienko` or `rst`, in KJV numbering or, with `versification`, in Hebrew (`heb`) or Russian Synodal (`rst`) numbering (Hebrew `Mal 3:19` is KJV `Mal 4:1`), with the version's own verse number at the line end where it differs (`[RST 13:2]`; Elberfelder numbers are not shown, as the module marks them inconsistently). One version and up to 10 verses per call. |
+| `lookup_strong` | The lexicon entry for one Hebrew or Greek Strong's number (`H7704G`, `G3056`), or a menu of its senses. For Hebrew numbers up to H8674: Strong's own short meaning and the full Brown-Driver-Briggs article (BDB-Enhanced). A very long entry is shortened to the output budget; the structured result keeps everything. |
 | `get_names`     | The proper names (persons, places, gentilics, divine names) in a verse, range or chapter, deduplicated by Strong's number, with kind, word positions per verse and original form. |
 | `find_occurrences` | Every occurrence of a Strong's number in a book, chapter or whole testament (`OT`, `NT`), with the word form at each. A Greek word compounded with another counts under its first part only. |
 | `search_lexicon` | Finds Hebrew and Greek lexicon entries by an English word in the gloss or meaning, to get a Strong's number. |
@@ -54,6 +54,7 @@ Example calls (tool arguments):
 { "name": "get_original", "arguments": { "ref": "Ruth 1:1" } }
 { "name": "get_original", "arguments": { "ref": "John 1:1", "morphology": true } }
 { "name": "get_translation", "arguments": { "ref": "Num 13:1-3", "version": "rst" } }
+{ "name": "get_translation", "arguments": { "ref": "Mal 3:19", "version": "darby", "versification": "heb" } }
 { "name": "lookup_strong", "arguments": { "strong": "H7704G" } }
 { "name": "explain_morphology", "arguments": { "code": "V-AAI-3S" } }
 { "name": "get_names", "arguments": { "ref": "Ruth 1:2", "versification": "heb" } }
@@ -123,9 +124,35 @@ fresh server instance and no session is kept.
 | Endpoint      | Purpose                                                                     |
 | ------------- | --------------------------------------------------------------------------- |
 | `POST /mcp`   | MCP messages. `RATE_LIMIT` per minute for all clients (`429` above)         |
+| `GET /api/v1/*` | The JSON API below, under the same limit and checks                       |
 | `GET /health` | Liveness probe: `{"status":"ok"}`, with no rate limit or header checks      |
 
 `GET` and `DELETE` on `/mcp` answer `405`, as there are no sessions to open or close.
+
+### JSON API
+
+For clients that are not MCP clients, `GET /api/v1/<endpoint>` takes the arguments of a tool as query
+parameters and answers the tool's structured result as JSON:
+
+| Endpoint                   | Tool                 | Example                                                        |
+| -------------------------- | -------------------- | -------------------------------------------------------------- |
+| `GET /api/v1/translation`  | `get_translation`    | `/api/v1/translation?ref=Mal%203:19&version=rst&versification=heb` |
+| `GET /api/v1/original`     | `get_original`       | `/api/v1/original?ref=Num%2030:3&versification=heb`            |
+| `GET /api/v1/strong`       | `lookup_strong`      | `/api/v1/strong?strong=H5088`                                  |
+| `GET /api/v1/morphology`   | `explain_morphology` | `/api/v1/morphology?code=HC/Vqw3ms`                            |
+| `GET /api/v1/occurrences`  | `find_occurrences`   | `/api/v1/occurrences?strong=H5088&scope=Num%2030&limit=20`     |
+
+- `translation` returns one entry per verse of the requested numbering: `ref`, the KJV verses that hold
+  it (`kjv`), `text` (null if the translation lacks the verse or showed its text at an earlier verse that
+  shares the KJV verse) and `ownRef`, the translation's own number where it differs.
+- `original` returns the words with `original`, `transliteration`, `gloss`, `strong` and `morph`;
+  passages keep the tool's cap of 10 verses and set `truncated`.
+- `strong` returns, for Hebrew numbers up to H8674, `strongs` (Strong's own meaning, derivation and KJV
+  renderings) and `bdb` (every BDB article mapped to the number, whole).
+- An invalid argument answers `400` with `{"error": "<kind>", "message": "<hint>"}`, an unknown endpoint
+  `404`, a method other than `GET` `405`. Answers carry `Cache-Control: public, max-age=86400`, as the
+  data changes only with a new build.
+- The API shares the rate limit and the `Host` and `Origin` checks with `/mcp`.
 
 | Variable          | Default                     | Purpose                                        |
 | ----------------- | --------------------------- | ---------------------------------------------- |
@@ -252,6 +279,14 @@ lexicons), TIPNR (proper names) and TEHMC and TEGMC (morphology codes). See
 The Greek text is an amalgam of several editions; one reading per verse is stored, the
 Nestlé-Aland text, or the traditional text for the few verses Nestlé-Aland omits. See
 [docs/adr/0005-greek-base-text.md](docs/adr/0005-greek-base-text.md).
+
+The Hebrew lexicon articles are Brown-Driver-Briggs (1906, public domain) as marked up by
+[unfoldingWord BDB-Enhanced](https://github.com/unfoldingWord/Brown-Driver-Briggs-Enhanced) (CC BY),
+and Strong's own Hebrew dictionary text comes from
+[Open Scriptures](https://github.com/openscriptures/strongs) (public domain). They replace the TBESH
+meanings for Hebrew numbers, which are based on Online Bible's abridged BDB and need its permission.
+Of the 8,512 Hebrew Strong's numbers in the text, 50 have no BDB article in the mapping; for them
+`lookup_strong` shows Strong's meaning only.
 
 Translations come from theWord Bible modules, vendored in `data/theword/`:
 

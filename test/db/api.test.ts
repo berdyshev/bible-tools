@@ -8,12 +8,14 @@ import { outputSchema as morphologyOutput } from '../../src/tools/explain-morpho
 import { outputSchema as occurrencesOutput } from '../../src/tools/find-occurrences.ts';
 import { outputSchema as originalOutput } from '../../src/tools/get-original.ts';
 import { outputSchema as strongOutput } from '../../src/tools/lookup-strong.ts';
-import { fixtureDb } from '../helpers/fixture-db.ts';
+import { fixtureDbWith } from '../helpers/fixture-db.ts';
+import { NUMBERS_13 } from '../helpers/numbers-fixture.ts';
 
 // Consonants only: the order of points and accents in the source is not what these assertions check.
 const consonants = (s: string): string => s.replace(/[^\u05D0-\u05EA/ ]/g, '');
 
-const api = createApi(createBibleRepo(fixtureDb()));
+// Hebrew Num 12:16-13:2 lets RST numbering reach the KJV slots of Num 13.
+const api = createApi(createBibleRepo(fixtureDbWith([], NUMBERS_13)));
 
 const get = async (path: string, init?: RequestInit) => {
   const response = api(new Request(`http://localhost${path}`, init));

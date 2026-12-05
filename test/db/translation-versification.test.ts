@@ -7,6 +7,7 @@ import { spanOf } from '../../src/domain/ref.ts';
 import { cappedBlocks } from '../../src/tools/passage.ts';
 import { nativeIndex } from '../../src/domain/versification.ts';
 import { fixtureDbWith } from '../helpers/fixture-db.ts';
+import { NUMBERS_13 } from '../helpers/numbers-fixture.ts';
 import { PSALM_3 } from '../helpers/psalm-fixture.ts';
 import { textOf } from '../helpers/tool-text.ts';
 
@@ -20,7 +21,7 @@ const kingsBook = normalizeBook('1Kgs');
 assert.ok(kingsBook.ok);
 const kings = kingsBook.value;
 
-const repo = createBibleRepo(fixtureDbWith([...PSALM_3, ...MALACHI]));
+const repo = createBibleRepo(fixtureDbWith([...PSALM_3, ...MALACHI], NUMBERS_13));
 
 const call = (ref: string, version: 'kjv' | 'rst' | 'darby', versification?: 'kjv' | 'heb' | 'rst') =>
   getTranslation.call(versification === undefined ? { ref, version } : { ref, version, versification }, repo);
@@ -54,8 +55,8 @@ void test('without versification the reference is read in KJV numbering, as befo
   assert.doesNotMatch(lines[1] ?? '', /\[KJV/);
 });
 
-// The RST module marks Num 13:2 on the KJV slot 13:1.
-void test('RST numbering finds the KJV slot that carries the RST number', () => {
+// rsc.vrs: RST Num 13:1 is Hebrew (and KJV) 12:16, RST 13:2 is 13:1.
+void test('RST numbering goes through the Hebrew verses to their KJV slots', () => {
   const rst = textOf(call('Num 13:2', 'rst', 'rst')).split('\n');
   assert.match(rst[0] ?? '', /^Numbers 13:2 — RST \(Russian Synodal\), Russian Synodal numbering/);
   assert.equal(rst[1], '13:2 И сказал Господь Моисею, говоря:');
@@ -64,6 +65,14 @@ void test('RST numbering finds the KJV slot that carries the RST number', () => 
 });
 
 // Hebrew Ps 3:1 is the title and 3:2 the first line; KJV prints both as 3:1.
+void test('the RST translation asked in RST numbering shows no second number', () => {
+  const rst = textOf(call('Num 13:2-3', 'rst', 'rst')).split('\n');
+  assert.deepEqual(rst.slice(1), [
+    '13:2 И сказал Господь Моисею, говоря:',
+    '13:3 пошли от себя людей, чтобы они высмотрели землю Ханаанскую, которую Я даю сынам Израилевым; по одному человеку от колена отцов их пошлите, главных из них.',
+  ]);
+});
+
 void test('two Hebrew verses on one KJV verse show its text once, then a bare number', () => {
   const result = call('Ps 3:1-2', 'kjv', 'heb');
   const lines = textOf(result).split('\n');

@@ -32,7 +32,7 @@ export const inputSchema = z.object({
     })
     .optional()
     .describe(
-      'The numbering `ref` is in: "kjv" (default), "heb" (Hebrew/Leningrad; Old Testament only, the New Testament keeps KJV numbering) or "rst" (Russian Synodal). The text is the same; only the numbers differ, e.g. Hebrew Malachi 3:19 is KJV Malachi 4:1.',
+      'The numbering `ref` is in: "kjv" (default), "heb" (Hebrew/Leningrad; Old Testament only, the New Testament keeps KJV numbering) or "rst" (Russian Synodal, canonical edition). The text is the same; only the numbers differ, e.g. Hebrew Malachi 3:19 is KJV Malachi 4:1 and RST Psalm 50:3 is KJV Psalm 51:1.',
     ),
 });
 
@@ -233,7 +233,9 @@ export const getTranslation = defineTool({
     const span = spanOf(parsed.value, index.bounds);
     if (!span.ok) return err(scheme === 'kjv' ? kjvNote(span.error, repo) : span.error);
     const meta = metaOf(repo, version);
-    const verses = placeVerses(span.value, index, slotRows(repo, version, span.value, index));
+    const placed = placeVerses(span.value, index, slotRows(repo, version, span.value, index));
+    // Asked in its own numbering, a translation's number is the one asked for, whatever its module marks.
+    const verses = scheme === version ? placed.map((v) => ({ ...v, ownRef: null })) : placed;
     const { text, shown } = render(span.value, meta, scheme, verses);
     return ok({
       text,

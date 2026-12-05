@@ -44,6 +44,17 @@ BDB listed below instead; TBESH still provides the sense keys, lemmas and short 
   senses in the file, which comes from the abridged BDB of Online Bible, and the TWOT numbers are not
   used. `test/fixtures/raw/StrongHebrewG.xml` holds unchanged entries of the file.
 
+## Versification files (Paratext)
+
+- Source: <https://github.com/sillsdev/libpalaso>, commit `52360e007d7b92b613189bf7ea0e3cba161467e5`,
+  files `SIL.Scripture/Resources/org.vrs.txt` (Hebrew Bible, BHS) and `rsc.vrs.txt` (Russian Synodal,
+  canonical edition).
+- Licence: the repository is MIT; the licence of the files themselves is not confirmed, so they are only
+  downloaded by `scripts/fetch-versification.ts` and never committed or redistributed.
+- Use: the database stores only the verse correspondences derived from them (table `rst_verses`: each RST
+  verse of the Old Testament and the Hebrew verses it holds); `org.vrs` is used to check the Hebrew verse
+  counts of TAHOT at build time.
+
 ## Translations (theWord modules)
 
 The verse texts served by `get_translation` come from theWord Bible modules vendored in

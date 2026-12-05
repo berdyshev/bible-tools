@@ -25,7 +25,7 @@ agents that need grounded source-language data instead of guesses.
 
 ```sh
 pnpm install
-pnpm data:fetch   # downloads the STEPBible files and the Hebrew lexicons at pinned revisions into data/raw/ (about 190 MB)
+pnpm data:fetch   # downloads the STEPBible files, the Hebrew lexicons and the Paratext versification files at pinned revisions into data/raw/ (about 190 MB)
 pnpm data:build   # builds data/bible.sqlite (about 127 MB, takes under a minute)
 ```
 
@@ -287,6 +287,12 @@ and Strong's own Hebrew dictionary text comes from
 meanings for Hebrew numbers, which are based on Online Bible's abridged BDB and need its permission.
 Of the 8,512 Hebrew Strong's numbers in the text, 50 have no BDB article in the mapping; for them
 `lookup_strong` shows Strong's meaning only.
+
+The Russian Synodal numbering of the Old Testament (`get_translation` with `versification: "rst"`) maps
+each RST verse to its Hebrew verses with the Paratext versification files `rsc.vrs` and `org.vrs` from
+[SIL libpalaso](https://github.com/sillsdev/libpalaso) (commit `52360e007d7b92b613189bf7ea0e3cba161467e5`);
+they are downloaded by `pnpm data:fetch` and not redistributed. See
+[docs/adr/0007-verse-numberings.md](docs/adr/0007-verse-numberings.md).
 
 Translations come from theWord Bible modules, vendored in `data/theword/`:
 

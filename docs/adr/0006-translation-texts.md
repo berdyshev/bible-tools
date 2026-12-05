@@ -21,7 +21,7 @@ Provenance, quoted from each module's metadata:
 ## Decision
 
 - A new tool, `get_translation(ref, version)`, serves one version per call. `version` is one of `kjv`, `darby`, `elb1905`, `ohienko`, `rst`. `ref` uses the `get_original` syntax (verse, range or chapter), with the same caps: at most 10 verses and 2,000 characters, cut at a verse boundary, first verse always shown, then a continuation hint.
-- **KJV numbering for every version.** There is no `versification` parameter. Where a version numbers a verse differently, its own number is shown after the text (`[RST 13:2]`, `[Ohienko 5:20]`); a slot the version has no text for is shown as `13:5 —`. Differences from `get_original` (NRSV numbering) are listed in the tool description:
+- **KJV numbering for every version.** There is no `versification` parameter (since added: ADR 0007). Where a version numbers a verse differently, its own number is shown after the text (`[RST 13:2]`, `[Ohienko 5:20]`); a slot the version has no text for is shown as `13:5 —`. Differences from `get_original` (NRSV numbering) are listed in the tool description:
   - Psalm titles: NRSV verse 0, KJV part of verse 1 (116 psalms);
   - `2Cor 13` (KJV 14 verses, NRSV 13), `3John 1` (14 vs 15), `Rev 12` (17 vs 18; NRSV 12:18 is in KJV 13:1).
   - No Old Testament chapter differs in verse count.

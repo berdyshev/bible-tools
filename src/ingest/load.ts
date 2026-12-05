@@ -9,6 +9,8 @@ import { cleanVerse, nativeRange, type ModuleRules } from './theword.ts';
 import { parseTipnr } from './tipnr.ts';
 import { parseBdbEntry, parseBdbMapping } from './bdb.ts';
 import { parseStrongsHebrew } from './strongs-hebrew.ts';
+import { BOOKS } from '../domain/books.ts';
+import type { RstVerse } from './vrs.ts';
 
 export type LoadInput = {
   /** Hebrew Old Testament word lines (TAHOT). */
@@ -159,6 +161,17 @@ CREATE TABLE translation_meta (
   has_notes INTEGER NOT NULL,
   sha256 TEXT NOT NULL
 );
+
+-- Russian Synodal numbering of the Old Testament (Paratext rsc.vrs): each RST verse with the Hebrew verses
+-- it holds; a verse that holds none has NULLs.
+CREATE TABLE rst_verses (
+  book TEXT NOT NULL,
+  chapter INTEGER NOT NULL,
+  verse INTEGER NOT NULL,
+  heb_chapter INTEGER,
+  heb_verse INTEGER
+);
+CREATE UNIQUE INDEX idx_rst_verses ON rst_verses(book, chapter, verse, heb_chapter, heb_verse);
 `);
 };
 
@@ -213,6 +226,37 @@ export const loadTranslation = (db: DatabaseSync, input: TranslationInput): numb
     ).run(version.id, brackets ? rules.bracketMeaning : null, notes ? 1 : 0, input.sha256);
     return count;
   });
+};
+
+/** Stores the RST numbering of the Old Testament (see src/ingest/vrs.ts). Returns the number of rows. */
+export const loadRstNumbering = (db: DatabaseSync, rows: Iterable<RstVerse>): number => {
+  const ins = db.prepare(
+    'INSERT OR IGNORE INTO rst_verses (book, chapter, verse, heb_chapter, heb_verse) VALUES (?, ?, ?, ?, ?)',
+  );
+  return inTransaction(db, () => {
+    let count = 0;
+    for (const r of rows)
+      count += Number(ins.run(r.book, r.chapter, r.verse, r.hebChapter, r.hebVerse).changes);
+    return count;
+  });
+};
+
+/** The Hebrew verse counts per chapter of each Old Testament book in the words, by OSIS id. */
+export const hebrewVerseCounts = (db: DatabaseSync): Map<string, number[]> => {
+  const counts = new Map<string, number[]>();
+  const rows = db
+    .prepare(
+      'SELECT book, heb_chapter AS c, max(heb_verse) AS v FROM words GROUP BY book, heb_chapter ORDER BY min(id)',
+    )
+    .all();
+  for (const r of rows) {
+    const book = String(r['book']);
+    if (BOOKS.find((b) => b.id === book)?.testament !== 'OT') continue;
+    const list = counts.get(book) ?? [];
+    list[Number(r['c']) - 1] = Number(r['v']);
+    counts.set(book, list);
+  }
+  return counts;
 };
 
 const inTransaction = <T>(db: DatabaseSync, body: () => T): T => {

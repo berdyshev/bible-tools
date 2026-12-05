@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeBook } from '../../src/domain/books.ts';
 import type { Book } from '../../src/domain/books.ts';
-import { hebIndex, kjvIndex, nativeIndex } from '../../src/domain/versification.ts';
+import { hebIndex, kjvIndex, nativeIndex, rstIndex } from '../../src/domain/versification.ts';
 
 const book = (id: string): Book => {
   const b = normalizeBook(id);
@@ -92,4 +92,47 @@ void test('an own range across chapters maps its first verse and the verses of t
   ] as const) {
     assert.deepEqual(index.slots(c, v), [{ chapter: 3, verse: 31 }], `${c}:${v}`);
   }
+});
+
+// TAHOT tags the end of Hebrew Neh 7:67 as KJV 7:68, a verse the Hebrew text does not have.
+void test('a KJV verse with no Hebrew verse is left out of the Hebrew numbering', () => {
+  const index = hebIndex(
+    [
+      { hebChapter: 7, hebVerse: 67, chapter: 7, verse: 67 },
+      { hebChapter: 7, hebVerse: 67, chapter: 7, verse: 68 },
+      { hebChapter: 7, hebVerse: 68, chapter: 7, verse: 69 },
+    ],
+    [{ chapter: 7, verse: 68 }],
+  );
+  assert.deepEqual(index.slots(7, 67), [{ chapter: 7, verse: 67 }]);
+  assert.deepEqual(index.slots(7, 68), [{ chapter: 7, verse: 69 }]);
+});
+
+// Hebrew Ps 87:1 is RST 86:1-2 (title and first line), Hebrew 87:2 joins RST 86:2.
+void test('an RST verse sits on the KJV slots of the Hebrew verses it holds', () => {
+  const heb = hebIndex([
+    { hebChapter: 87, hebVerse: 1, chapter: 87, verse: 0 },
+    { hebChapter: 87, hebVerse: 1, chapter: 87, verse: 1 },
+    { hebChapter: 87, hebVerse: 2, chapter: 87, verse: 2 },
+  ]);
+  const index = rstIndex(
+    [
+      { chapter: 86, verse: 1, hebChapter: 87, hebVerse: 1 },
+      { chapter: 86, verse: 2, hebChapter: 87, hebVerse: 1 },
+      { chapter: 86, verse: 2, hebChapter: 87, hebVerse: 2 },
+    ],
+    heb,
+  );
+  assert.deepEqual(index.slots(86, 1), [{ chapter: 87, verse: 1 }]);
+  assert.deepEqual(index.slots(86, 2), [
+    { chapter: 87, verse: 1 },
+    { chapter: 87, verse: 2 },
+  ]);
+  assert.deepEqual(index.slots(87, 1), []);
+  assert.deepEqual(index.bounds(86), { first: 1, last: 2 });
+});
+
+void test('an RST verse with no Hebrew verse sits on the KJV slot of its own number', () => {
+  const index = rstIndex([{ chapter: 7, verse: 68, hebChapter: null, hebVerse: null }], hebIndex([]));
+  assert.deepEqual(index.slots(7, 68), [{ chapter: 7, verse: 68 }]);
 });

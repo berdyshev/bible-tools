@@ -4,7 +4,7 @@ import { normalizeBook, BOOKS } from '../domain/books.ts';
 import type { Span, VerseBounds, VerseRef, Scope, Versification } from '../domain/ref.ts';
 import type { Strong } from '../domain/strong.ts';
 import { VERSION_IDS, VERSIONS, type Version, type VersionId } from '../domain/versions.ts';
-import { hebIndex, kjvIndex, nativeIndex } from '../domain/versification.ts';
+import { hebIndex, KJV_WITHOUT_HEBREW, kjvIndex, nativeIndex, rstIndex } from '../domain/versification.ts';
 import type { Scheme, SchemeIndex } from '../domain/versification.ts';
 import type { Book } from '../domain/books.ts';
 
@@ -181,8 +181,9 @@ export interface BibleRepo {
   /** The verses of `version` within `span` (KJV numbering) that the translation has, in text order. */
   translationVerses(version: VersionId, span: Span): TranslationVerse[];
   /**
-   * How `book`'s verses in `scheme` sit on KJV slots: Hebrew numbering from the words of the original,
-   * Russian Synodal from the numbers the RST module marks. The New Testament has KJV numbering for "heb".
+   * How `book`'s verses in `scheme` sit on KJV slots: Hebrew numbering from the words of the original;
+   * Russian Synodal through the Hebrew verses each RST verse holds (Paratext rsc.vrs) in the Old Testament
+   * and from the numbers the RST module marks in the New. The New Testament has KJV numbering for "heb".
    */
   schemeIndex(book: Book, scheme: Scheme): SchemeIndex;
   /** Strong's own entry for a plain Hebrew number such as "H7704"; null if there is none. */
@@ -306,6 +307,16 @@ export const createBibleRepo = (db: DatabaseSync): BibleRepo => {
      WHERE version = ? AND book = ? ORDER BY chapter, verse`,
     z.object({ chapter: z.number(), verse: z.number(), nativeRef: z.string().nullable() }),
   );
+  const rstRows = query(
+    `SELECT chapter, verse, heb_chapter AS hebChapter, heb_verse AS hebVerse FROM rst_verses WHERE book = ?
+     ORDER BY chapter, verse, heb_chapter, heb_verse`,
+    z.object({
+      chapter: z.number(),
+      verse: z.number(),
+      hebChapter: z.number().nullable(),
+      hebVerse: z.number().nullable(),
+    }),
+  );
   const strongsHebrewByKey = query(
     `SELECT strong, lemma, transliteration, pronunciation, morph, derivation, definition, kjv_usage AS kjvUsage
      FROM strongs_hebrew WHERE strong = ?`,
@@ -320,9 +331,11 @@ export const createBibleRepo = (db: DatabaseSync): BibleRepo => {
   // The database is read-only, so an index is built once per book and numbering.
   const indexes = new Map<string, SchemeIndex>();
   const buildIndex = (book: Book, scheme: Scheme): SchemeIndex => {
-    if (scheme === 'rst') return nativeIndex(nativeRows('rst', book.id));
-    if (scheme === 'heb' && book.testament === 'OT') return hebIndex(versePairs(book.id));
-    return kjvIndex(book);
+    if (book.testament === 'NT')
+      return scheme === 'rst' ? nativeIndex(nativeRows('rst', book.id)) : kjvIndex(book);
+    if (scheme === 'kjv') return kjvIndex(book);
+    const heb = hebIndex(versePairs(book.id), KJV_WITHOUT_HEBREW[book.id]);
+    return scheme === 'heb' ? heb : rstIndex(rstRows(book.id), heb);
   };
 
   let translationList: readonly TranslationMeta[] | undefined;

@@ -1,5 +1,6 @@
-// Parses data/raw/* (STEPBible TAHOT, TAGNT, TBESH, TBESG, TIPNR, TEHMC, TEGMC) and the theWord modules
-// listed in data/theword/MANIFEST.json into data/bible.sqlite.
+// Parses data/raw/* (STEPBible TAHOT, TAGNT, TBESH, TBESG, TIPNR, TEHMC, TEGMC, the Hebrew lexicons and the
+// Paratext versification files) and the theWord modules listed in data/theword/MANIFEST.json into
+// data/bible.sqlite.
 // Usage: node --disable-warning=ExperimentalWarning scripts/build-db.ts
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -8,9 +9,17 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod/v4';
 import { refAt } from '../src/domain/kjv.ts';
 import { VERSIONS } from '../src/domain/versions.ts';
-import { createSchema, load, loadTranslation, type TranslationLine } from '../src/ingest/load.ts';
+import {
+  createSchema,
+  hebrewVerseCounts,
+  load,
+  loadRstNumbering,
+  loadTranslation,
+  type TranslationLine,
+} from '../src/ingest/load.ts';
 import { parseManifest } from '../src/ingest/manifest.ts';
 import { decodeModule, MODULE_RULES, VERSION_MODULE } from '../src/ingest/theword.ts';
+import { countMismatches, parseVrs, rstVerses } from '../src/ingest/vrs.ts';
 
 const DATA_DIR = fileURLToPath(new URL('../data/', import.meta.url));
 const DB_PATH = `${DATA_DIR}bible.sqlite`;
@@ -25,6 +34,9 @@ const pinned = z.object({ repo: z.string(), commit: z.string().regex(/^[0-9a-f]{
 const LEXICONS = z
   .object({ bdb: pinned, strongs: pinned })
   .parse(JSON.parse(readFileSync(`${DATA_DIR}raw/lexicons.json`, 'utf8')));
+// Written by scripts/fetch-versification.ts.
+const VERSIFICATION = pinned.parse(JSON.parse(readFileSync(`${DATA_DIR}raw/versification.json`, 'utf8')));
+const vrs = (name: string) => parseVrs(readFileSync(`${DATA_DIR}raw/vrs/${name}.vrs`, 'utf8'));
 const BDB_DIR = `${DATA_DIR}raw/bdb/`;
 const bdbEntries = (): string[] =>
   readdirSync(`${BDB_DIR}Entries`)
@@ -56,11 +68,20 @@ const { counts, issues, unlistedStrongs, withoutBdb } = load(
     stepbible_commit: sha,
     bdb_commit: LEXICONS.bdb.commit,
     strongs_commit: LEXICONS.strongs.commit,
+    versification_commit: VERSIFICATION.commit,
     built_at: new Date().toISOString(),
     schema_note:
       'chapter/verse = English (NRSV); heb_chapter/heb_verse = Hebrew versification (equal to chapter/verse in the New Testament)',
   },
 );
+
+// RST numbering of the Old Testament through the Hebrew verses; the Hebrew verses of the words must be those
+// of org.vrs, or rsc.vrs, which maps RST onto them, would not fit.
+const hebCounts = hebrewVerseCounts(db);
+const mismatched = countMismatches(vrs('org'), hebCounts);
+if (mismatched.length > 0)
+  throw new Error(`Hebrew verse counts differ from org.vrs in ${mismatched.join(', ')}`);
+const rstRows = loadRstNumbering(db, rstVerses(vrs('rsc'), hebCounts));
 
 const THEWORD_DIR = `${DATA_DIR}theword/`;
 const manifest = parseManifest(readFileSync(`${THEWORD_DIR}MANIFEST.json`, 'utf8'));
@@ -104,4 +125,5 @@ console.log(
 console.log(
   `strongs_hebrew=${counts.strongsHebrew} bdb=${counts.bdb}; Hebrew numbers in the text without a BDB article=${withoutBdb.length}${withoutBdb.length > 0 ? ` (${withoutBdb.slice(0, 10).join(', ')}${withoutBdb.length > 10 ? ', …' : ''})` : ''}`,
 );
+console.log(`rst_verses=${rstRows} (Old Testament RST numbering from rsc.vrs)`);
 for (const i of issues.slice(0, 10)) console.log(`  ${i.reason}: ${i.line.slice(0, 80)}`);

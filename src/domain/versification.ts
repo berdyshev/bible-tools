@@ -54,18 +54,49 @@ export type VersePair = {
 };
 
 /**
- * Hebrew numbering from the words of the original: a Hebrew verse sits on the English verses its words
- * carry. English (NRSV) numbering equals KJV in the Old Testament except for psalm titles, which are verse 0
- * in English and part of verse 1 in KJV.
+ * KJV verses that no Hebrew verse stands for. Neh 7:68 is not in the Hebrew text; TAHOT tags the end of
+ * Hebrew 7:67 with it, which would show KJV 7:68 as part of Hebrew 7:67.
  */
-export const hebIndex = (pairs: Iterable<VersePair>): SchemeIndex =>
+export const KJV_WITHOUT_HEBREW: Readonly<Record<string, readonly Slot[]>> = {
+  Neh: [{ chapter: 7, verse: 68 }],
+};
+
+/**
+ * Hebrew numbering from the words of the original: a Hebrew verse sits on the English verses its words
+ * carry, except the KJV slots in `without`. English (NRSV) numbering equals KJV in the Old Testament except
+ * for psalm titles, which are verse 0 in English and part of verse 1 in KJV.
+ */
+export const hebIndex = (pairs: Iterable<VersePair>, without: readonly Slot[] = []): SchemeIndex =>
   indexOf(
     (function* () {
       for (const p of pairs) {
-        yield [
-          { chapter: p.hebChapter, verse: p.hebVerse },
-          { chapter: p.chapter, verse: Math.max(p.verse, 1) },
-        ] as const;
+        const kjv = { chapter: p.chapter, verse: Math.max(p.verse, 1) };
+        if (without.some((s) => s.chapter === kjv.chapter && s.verse === kjv.verse)) continue;
+        yield [{ chapter: p.hebChapter, verse: p.hebVerse }, kjv] as const;
+      }
+    })(),
+  );
+
+/** An RST verse and one Hebrew verse it holds; null when it holds none (see src/ingest/vrs.ts). */
+export type RstRow = {
+  readonly chapter: number;
+  readonly verse: number;
+  readonly hebChapter: number | null;
+  readonly hebVerse: number | null;
+};
+
+/**
+ * Russian Synodal numbering through the Hebrew one: an RST verse sits on the KJV slots of the Hebrew verses
+ * it holds (Paratext rsc.vrs), and a verse that holds none on the KJV slot of its own number.
+ */
+export const rstIndex = (rows: Iterable<RstRow>, heb: SchemeIndex): SchemeIndex =>
+  indexOf(
+    (function* () {
+      for (const row of rows) {
+        const own = { chapter: row.chapter, verse: row.verse };
+        const slots =
+          row.hebChapter === null || row.hebVerse === null ? [own] : heb.slots(row.hebChapter, row.hebVerse);
+        for (const slot of slots) yield [own, slot] as const;
       }
     })(),
   );

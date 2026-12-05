@@ -1,7 +1,10 @@
 H7704G  שָׂדֶה  sa.deh  [H:N-M]  «land: country»
-country/field
-1) field, land
-1a) open field, country
-1b) definite portion of ground, field, land
-1c) land (opposed to sea)
+Strong's H7704: a field (as flat). KJV: country, field, ground, land, soil, [idiom] wild.
+BDB H7704 (BDB8171, Biblical Hebrew): שָׂדֶה (318) noun masculine Lev 27:24 id. (ordinary contracted form Ges «GKC:84a»§ 84 a f); — absolute ׳ שׂ Gen 2:5 (twice in verse) +; construct שְׂדֵה Gen 14:7 +; suffix שָׂדִי Jer 32:7; Jer 32:8, שָֽׂדְךָ Deut 11:15 +, שָׂדֶ֑ךָ Deut 24:19; Lev 25:3, etc.; plural שָׂדוֺת 1Sam 22:7 +, construct שְׂדוֺת Neh 12:29 also שְׂדֵי 2Sam 1:21; Isa 32:12; Ruth 1:1 + 8 t. (some might be singular = שְׂדֵה compare Ba ZMG xlii (1888), 351 SS Buhl; note, e.g. שְׂדֵי Ruth 1:6 a, = שְׂדֵה v b Ruth 4:3 but see Kö ii. 1, 77); suffix שְׂדֹתֶיהָ Neh 11:30, etc.; also שָׂדֶיךָ 1Kgs 2:26, שָׂדֵינוּ Mic 2:4 —
+1. open field, country:
+a. pasture-land Gen 29:2; Gen 30:16; Exod 9:3 (all J), Deut 11:15; 1Sam 11:5 + 10 t. J, JE.
+b. unfrequented Gen 24:63; Gen 24:65, exposed to violence Gen 4:8 (J), 2Sam 14:6; Deut 21:1; Deut 22:25; Deut 22:27, to wild beasts Exod 22:30 (E), Ezek 33:27.
+c. specifically home of beasts: 2Sam 17:8; Jer 14:5 especially phrase ׳ חַיַּת הַשּׂ Gen 2:19; Gen 2:20; Gen 3:1; Gen 3:14 (all J) of beasts in general, and, of wild beasts, Exod 23:11; Exod 23:29 (E), Hos 2:14; Hos 2:20; Hos 4:3; Hos 13:8; (H), Job 5:23 (|| חַיַּת הָאָרֶץ), + 16 t.; ׳ בֶּהֱמַת הַשּׂ 1Sam 17:44 compare Joel 1:20 ׳ אַיְלוֺת הַשּׂ Song 2:7; Song 3:5, compare ׳ הַצְּבָיִם אֲשֶׁר בַּשּׂ 2Sam 2:18 hunting-ground Gen 25:29; Gen 27:3; Gen 27:5 (all J E), compare ׳ אִישׁ שׂ Gen 25:27 (J E; || אִישׁ יֹדֵעַ צַיִד).
+… (entry shortened)
+Also in BDB: BDB8170 שָׂדַי «field, land»
 Other senses: H7704A «Sirion»; H7704B «land: soil»; H7704H «Field (of the Launderer)»; H7704I «land: wildlife»; H7704M «field»

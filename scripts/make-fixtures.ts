@@ -122,3 +122,28 @@ for (const entry of manifest.modules) {
   writeFileSync(`${THEWORD_OUT}${entry.version}.tsv`, `${rows.join('\n')}\n`);
   console.log(`theword/${entry.version}.tsv  ${rows.length} lines`);
 }
+
+// Hebrew lexicons: the Strong's dictionary entries and the BDB articles of a few numbers the tests use.
+const LEXICON_STRONGS: readonly string[] = ['H0002', 'H1254', 'H4124', 'H5281', 'H7704'];
+const STRONGS_XML = readFileSync(`${RAW}StrongHebrewG.xml`, 'utf8');
+const strongsEntries = Array.from(
+  STRONGS_XML.matchAll(/ {6}<div type="entry" n="(\d+)">[\s\S]*?<\/div>\n/g),
+).filter((m) => LEXICON_STRONGS.includes(`H${(m[1] ?? '').padStart(4, '0')}`));
+write('StrongHebrewG.xml', [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<osis><osisText><div type="glossary">',
+  ...strongsEntries.map((m) => m[0].trimEnd()),
+  '</div></osisText></osis>',
+]);
+
+const BDB = `${RAW}bdb/`;
+const BDB_OUT = fileURLToPath(new URL('../test/fixtures/bdb/', import.meta.url));
+mkdirSync(`${BDB_OUT}Entries`, { recursive: true });
+const mapping = lines('bdb/bdbToStrongsMapping.csv');
+const kept = mapping.filter((row, i) => i === 0 || LEXICON_STRONGS.some((s) => row.split(',')[1] === s));
+writeFileSync(`${BDB_OUT}bdbToStrongsMapping.csv`, `${kept.join('\n')}\n`);
+for (const row of kept.slice(1)) {
+  const id = row.split(',')[0] ?? '';
+  writeFileSync(`${BDB_OUT}Entries/${id}.html`, readFileSync(`${BDB}Entries/${id}.html`));
+}
+console.log(`bdb/  ${kept.length - 1} entries`);

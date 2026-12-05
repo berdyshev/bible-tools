@@ -25,8 +25,8 @@ export const missingVerse = (repo: BibleRepo, ref: VerseRef): InputError =>
   verseOutOfRange(ref.book, ref.chapter, ref.verse, repo.verseBounds(ref));
 
 /** The closing line of a cut-off passage: which call returns the rest. */
-export const continuation = (tool: string, span: Span, next: VerseRef): string =>
-  `truncated — call ${tool} again with "${formatSpan(spanFrom(span, next))}"`;
+export const continuation = (tool: string, span: Span, next: VerseRef, extra = ''): string =>
+  `truncated — call ${tool} again with "${formatSpan(spanFrom(span, next))}"${extra}`;
 
 /** A passage longer than this many verses is cut off at a verse boundary. */
 export const MAX_VERSES = 10;
@@ -45,7 +45,19 @@ export const cappedPassage = (
   span: Span,
   header: string,
   blocks: Iterable<VerseBlock>,
-): string => {
+): string => cappedBlocks(tool, span, header, blocks).text;
+
+/**
+ * `cappedPassage`, with the number of blocks it shows; `extra` is appended to the continuation hint (other
+ * arguments the next call needs).
+ */
+export const cappedBlocks = (
+  tool: string,
+  span: Span,
+  header: string,
+  blocks: Iterable<VerseBlock>,
+  extra = '',
+): { readonly text: string; readonly shown: number } => {
   const lines = [header];
   let length = header.length;
   const it = blocks[Symbol.iterator]();
@@ -53,15 +65,16 @@ export const cappedPassage = (
   while (current.done !== true) {
     const block = current.value;
     const next = it.next();
-    const tail = next.done === true ? 0 : 1 + continuation(tool, span, next.value.ref).length;
+    const tail = next.done === true ? 0 : 1 + continuation(tool, span, next.value.ref, extra).length;
     const shown = lines.length - 1;
     if (shown > 0 && (shown === MAX_VERSES || length + 1 + block.text.length + tail > MAX_CHARS)) {
-      lines.push(continuation(tool, span, block.ref));
+      lines.push(continuation(tool, span, block.ref, extra));
       break;
     }
     lines.push(block.text);
     length += 1 + block.text.length;
     current = next;
   }
-  return lines.join('\n');
+  const cut = lines.length > 1 && current.done !== true;
+  return { text: lines.join('\n'), shown: lines.length - 1 - (cut ? 1 : 0) };
 };

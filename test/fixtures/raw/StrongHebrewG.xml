@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<osis><osisText><div type="glossary">
+      <div type="entry" n="2">
+        <w gloss="2553" lemma="אַב" morph="n-m" POS="ab" xlit="ʼab" ID="H2" xml:lang="arc">אב</w>
+        <foreign xml:lang="grc">
+          <w gloss="G:5" />
+          <w gloss="G:912" />
+        </foreign>
+        <list>
+          <item>1) father</item>
+        </list>
+        <note type="exegesis">(Aramaic) corresponding to <w lemma="אָב" POS="awb" src="1" xlit="ʼâb"/></note>
+        <note type="explanation">{<hi>father</hi>}</note>
+        <note type="translation">father.</note>
+      </div>
+      <div type="entry" n="1254">
+        <w gloss="278" lemma="בָּרָא" morph="v" POS="baw-raw'" xlit="bârâʼ" ID="H1254" xml:lang="heb">ברא</w>
+        <foreign xml:lang="grc">
+          <w gloss="G:757" />
+          <w gloss="G:1081" />
+          <w gloss="G:1096" />
+          <w gloss="G:1166" />
+          <w gloss="G:1299" />
+          <w gloss="G:1571" />
+          <w gloss="G:1757" />
+          <w gloss="G:2090" />
+          <w gloss="G:2680" />
+          <w gloss="G:2936" />
+          <w gloss="G:4160" />
+        </foreign>
+        <list>
+          <item>1) to create,  shape,  form</item>
+          <item>1a) (Qal) to shape,  fashion,  create (always with God as subject)</item>
+          <item>1a1) of heaven and earth</item>
+          <item>1a2) of individual man</item>
+          <item>1a3) of new conditions and circumstances</item>
+          <item>1a4) of transformations</item>
+          <item>1b) (Niphal) to be created</item>
+          <item>1b1) of heaven and earth</item>
+          <item>1b2) of birth</item>
+          <item>1b3) of something new</item>
+          <item>1b4) of miracles</item>
+          <item>1c) (Piel)</item>
+          <item>1c1) to cut down</item>
+          <item>1c2) to cut out</item>
+          <item>2) to be fat</item>
+          <item>2a) (Hiphil) to make yourselves fat</item>
+        </list>
+        <note type="exegesis">a primitive root;</note>
+        <note type="explanation">(absolutely) <hi>to create</hi>; (qualified) <hi>to cut down</hi> (a wood), <hi>select</hi>, <hi>feed</hi> (as formative processes)</note>
+        <note type="translation">choose, create (creator), cut down, dispatch, do, make (fat).</note>
+      </div>
+      <div type="entry" n="4124">
+        <w lemma="מוֹאָב" morph="n-pr-m n-pr-loc" POS="mo-awb" xlit="Môwʼâb" ID="H4124" xml:lang="x-pn">מואב</w>
+        <list>
+          <item>Moab = "of his father"</item>
+          <item>n pr m</item>
+          <item>1) a son of Lot by his eldest daughter</item>
+          <item>2) the nation descended from the son of Lot</item>
+          <item>n pr loc</item>
+          <item>3) the land inhabited by the descendants of the son of Lot</item>
+        </list>
+        <note type="exegesis">from a prolonged form of the prepositional prefix m-and <w lemma="אָב" POS="awb" src="1" xlit="ʼâb"/>; from (her (the mother's)) father;</note>
+        <note type="explanation"><hi>Moab</hi>, an incestuous son of Lot; also his territory and descendants</note>
+        <note type="translation">Moab.</note>
+      </div>
+      <div type="entry" n="5281">
+        <w lemma="נׇעֳמִי" morph="n-pr-f" POS="no-om-ee'" xlit="Noʻŏmîy" ID="H5281" xml:lang="x-pn">נעמי</w>
+        <list>
+          <item>Naomi = "my delight"</item>
+          <item>1) wife of Elimelech,  mother of Mahlon and Chilion,  and mother-in-law of Ruth and Orpah</item>
+        </list>
+        <note type="exegesis">from <w lemma="נֹעַם" POS="no'-am" src="5278" xlit="nôʻam"/>; pleasant;</note>
+        <note type="explanation"><hi>Noomi</hi>, an Israelitess</note>
+        <note type="translation">Naomi.</note>
+      </div>
+      <div type="entry" n="7704">
+        <w gloss="2236a,b" lemma="שָׂדֶה" morph="n-m" POS="saw-deh'" xlit="sâdeh" ID="H7704" xml:lang="heb">שדה</w>
+        <foreign xml:lang="grc">
+          <w gloss="G:66" />
+          <w gloss="G:68" />
+          <w gloss="G:290" />
+          <w gloss="G:1091" />
+          <w gloss="G:1093" />
+          <w gloss="G:2233" />
+          <w gloss="G:3598" />
+          <w gloss="G:3725" />
+          <w gloss="G:5561" />
+        </foreign>
+        <list>
+          <item>1) field,  land</item>
+          <item>1a) cultivated field</item>
+          <item>1b) of home of wild beasts</item>
+          <item>1c) plain (opposed to mountain)</item>
+          <item>1d) land (opposed to sea)</item>
+        </list>
+        <note type="exegesis">or <w lemma="שָׂדַי" POS="saw-dah'-ee" xlit="sâday"/>; from an unused root meaning to spread out;</note>
+        <note type="explanation"><hi>a field</hi> (as flat)</note>
+        <note type="translation">country, field, ground, land, soil, [idiom] wild.</note>
+      </div>
+</div></osisText></osis>

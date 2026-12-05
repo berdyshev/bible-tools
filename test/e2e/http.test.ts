@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { outputSchema as strongOutput } from '../../src/tools/lookup-strong.ts';
 import { buildFixtureDbFile } from '../helpers/fixture-db.ts';
 
 const HTTP = fileURLToPath(new URL('../../src/http.ts', import.meta.url));
@@ -122,18 +123,39 @@ void test('a foreign Origin is rejected with 403', async () => {
 });
 
 // fetch() replaces a caller-supplied Host header, so this goes through node:http.
-const statusWithHost = (base: string, host: string): Promise<number | undefined> =>
+const statusWithHost = (base: string, host: string, path = '/mcp'): Promise<number | undefined> =>
   new Promise((resolve, reject) => {
-    const req = request(`${base}/mcp`, { method: 'POST', headers: { ...JSON_RPC_HEADERS, host } }, (res) => {
-      res.resume();
-      res.once('end', () => resolve(res.statusCode));
-    });
+    const mcp = path === '/mcp';
+    const req = request(
+      `${base}${path}`,
+      { method: mcp ? 'POST' : 'GET', headers: mcp ? { ...JSON_RPC_HEADERS, host } : { host } },
+      (res) => {
+        res.resume();
+        res.once('end', () => resolve(res.statusCode));
+      },
+    );
     req.once('error', reject);
-    req.end(initialize);
+    req.end(mcp ? initialize : undefined);
   });
 
 void test('a foreign Host is rejected with 403', async () => {
   assert.equal(await statusWithHost(main.base, 'evil.example'), 403);
+});
+
+void test('GET /api/v1/strong answers the lexicon entry as JSON', async () => {
+  const res = await fetch(`${main.base}/api/v1/strong?strong=H7704G`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') ?? '', /application\/json/);
+  assert.equal(strongOutput.parse(await res.json()).kind, 'entry');
+});
+
+void test('the JSON API checks Host and Origin like /mcp', async () => {
+  assert.equal(await statusWithHost(main.base, 'evil.example', '/api/v1/strong?strong=H1'), 403);
+  const res = await fetch(`${main.base}/api/v1/strong?strong=H1`, {
+    headers: { origin: 'http://evil.example' },
+  });
+  assert.equal(res.status, 403);
+  await res.arrayBuffer();
 });
 
 void test('GET and DELETE on /mcp are not allowed in stateless mode', async () => {
@@ -155,6 +177,9 @@ void test('the request over RATE_LIMIT within a minute gets 429 with Retry-After
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get('retry-after')) >= 1);
   await limited.arrayBuffer();
+  const api = await fetch(`${server.base}/api/v1/strong?strong=H1`);
+  assert.equal(api.status, 429, 'the JSON API shares the limit');
+  await api.arrayBuffer();
   const health = await fetch(`${server.base}/health`);
   assert.equal(health.status, 200);
 });
